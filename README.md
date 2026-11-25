@@ -2,7 +2,7 @@
 
 AgentVerse is a planned visual AI agent economy for the Dev3pack Global Hackathon. The golden path is a budgeted mission that discovers a research service, buys it with a verified Solana devnet payment, produces a source-linked report and audio briefing, and shows recorded activity in a replayable city.
 
-**Current state:** Phase 0 foundation and a web mission control preview. The web UI replays simulated events and labels them clearly. The API exposes health and honest readiness. Live mission execution, payments, authentication and the 3D city are not implemented yet. See [milestones.md](milestones.md) and [docs/BUILD_LOG.md](docs/BUILD_LOG.md).
+**Current state:** Phase 0 foundation and a web mission control preview. The web UI replays simulated events and labels them clearly. The API exposes health and `not-ready` status. Shared packages validate mission plans, project events, rank provider offers and preflight proposed purchases. These pure checks never move funds. Live mission execution, payments, authentication and the 3D city are not implemented yet. See [milestones.md](milestones.md) and [docs/BUILD_LOG.md](docs/BUILD_LOG.md).
 
 ## Local setup
 
@@ -13,7 +13,7 @@ pnpm install
 pnpm dev
 ```
 
-The web app listens on port 3000 and the API on port 4000 by default. The preview currently runs entirely in the browser and does not call the API. `GET /health` reports process liveness; `GET /ready` reports integration status without claiming live settlement. Package installation needs network access because the local registry was unavailable in the initial workspace session. The current environment also blocks local server sockets, so HTTP and browser interaction tests have not run here.
+The web app listens on port 3000 and the API on port 4000 by default. The preview currently runs entirely in the browser and does not call the API. `GET /health` reports process liveness; `GET /ready` returns 503 until required integrations work. Package installation needs network access because the local registry was unavailable in the initial workspace session. The current environment also blocks local server sockets, so HTTP and browser interaction tests have not run here.
 
 ## Safety boundaries
 

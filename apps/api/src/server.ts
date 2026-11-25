@@ -11,8 +11,8 @@ app.get('/health', (_request, response) => {
 });
 
 app.get('/ready', (_request, response) => {
-  response.json({
-    status: config.APP_MODE === 'fixture' ? 'fixture' : 'configuration-required',
+  response.status(503).json({
+    status: 'not-ready',
     mode: config.APP_MODE,
     paymentMode: config.PAYMENT_MODE,
     network: config.SOLANA_NETWORK,
@@ -20,7 +20,7 @@ app.get('/ready', (_request, response) => {
       database: 'not-configured',
       research: 'not-configured',
       audio: 'not-configured',
-      payment: config.PAYMENT_MODE === 'fixture' ? 'simulated' : 'not-verified',
+      payment: config.PAYMENT_MODE === 'fixture' ? 'simulated-only' : 'not-verified',
     },
   });
 });

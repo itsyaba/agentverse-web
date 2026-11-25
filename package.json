@@ -11,9 +11,9 @@
     "dev": "pnpm --parallel --filter @agentverse/api --filter @agentverse/web dev",
     "dev:web": "pnpm --filter @agentverse/web dev",
     "dev:api": "pnpm --filter @agentverse/api dev",
-    "lint": "pnpm --filter @agentverse/contracts --filter @agentverse/api --filter @agentverse/web lint",
-    "typecheck": "pnpm --filter @agentverse/contracts --filter @agentverse/api --filter @agentverse/web typecheck",
-    "test": "pnpm --filter @agentverse/contracts test",
-    "build": "pnpm --filter @agentverse/contracts --filter @agentverse/api --filter @agentverse/web build"
+    "lint": "pnpm --filter @agentverse/contracts --filter @agentverse/orchestration --filter @agentverse/payments --filter @agentverse/api --filter @agentverse/web lint",
+    "typecheck": "pnpm --filter @agentverse/contracts --filter @agentverse/orchestration --filter @agentverse/payments --filter @agentverse/api --filter @agentverse/web typecheck",
+    "test": "pnpm --filter @agentverse/contracts --filter @agentverse/orchestration --filter @agentverse/payments --filter @agentverse/api test",
+    "build": "pnpm --filter @agentverse/contracts --filter @agentverse/orchestration --filter @agentverse/payments --filter @agentverse/api --filter @agentverse/web build"
   }
 }

@@ -23,8 +23,8 @@ Status: **in progress**. This tracker translates [AGENTVERSE_PLAN.md](AGENTVERSE
 
 - [ ] Define runtime validated mission, task, offer, money, artifact and event contracts. Reject invalid or cyclic plans before spending. **Started:** plan validation, money/status schemas, a first event union and replay projection exist; offer/artifact contracts and persistent validation remain.
 - [ ] Persist missions, task DAG, jobs and sequenced events; enforce company membership for every read and mutation.
-- [ ] Add atomic budget reservation, idempotent payment intents, approval threshold, confirmation/reconciliation and receipt storage.
-- [ ] Build ATLAS's bounded planner/executor and runtime provider selection. Use a visibly labeled template planner only when live model access is unavailable.
+- [ ] Add atomic budget reservation, idempotent payment intents, approval threshold, confirmation/reconciliation and receipt storage. **Started:** pure quote/cap/threshold preflight exists; it cannot authorize spending or replace an atomic database reservation.
+- [ ] Build ATLAS's bounded planner/executor and runtime provider selection. Use a visibly labeled template planner only when live model access is unavailable. **Started:** a validated three-task template and deterministic eligible-offer ranking are implemented; no worker or live planner is running.
 - [ ] Expose independently addressed SCOUT and ECHO services. Integrate Firecrawl and ElevenLabs with validated outputs; make fixture adapters explicit.
 - [ ] Build a basic web mission form, status/events view, source-linked report, audio player and real receipt view.
 - [ ] Confirm at least one actual Solana devnet service payment and link the verified signature to its request. Never count a fixture as settlement.

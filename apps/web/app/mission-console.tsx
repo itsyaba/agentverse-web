@@ -5,7 +5,7 @@ import {
   applyMissionEvent,
   initialMissionView,
   type MissionEvent,
-} from '@agentverse/contracts';
+} from '@agentverse/contracts/replay';
 
 const missionId = '00000000-0000-4000-8000-000000000001';
 const network = 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1' as const;
