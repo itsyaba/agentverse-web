@@ -23,4 +23,11 @@
 
 ### Next
 
-Restore package registry access or a writable pnpm cache, produce a lockfile, run the API over HTTP, then establish local Supabase/Auth and the first mission slice. Keep live payment disabled until the network, asset, signer and facilitator are confirmed.
+November 25–26: planning and integration checks only, per founder direction. See `docs/PREKICKOFF.md`. At the November 27 kickoff, restore package registry access or a writable pnpm cache, produce a lockfile, run the API over HTTP, then establish local Supabase/Auth and the first mission slice. Keep live payment disabled until the network, asset, signer and facilitator are confirmed.
+
+## 2026-11-25 — Pre-kickoff planning hold
+
+- Founder requested planning until November 27. No further feature code was added in this planning pass.
+- Created `docs/PREKICKOFF.md` with the demo acceptance path, day-by-day build order, explicit scope cuts and integration checks.
+- Rechecked the official event site: dates remain November 27–29, 2026. The text reader still cannot obtain FAQ answers or an exact submission time from the official FAQ.
+- Rechecked official Solana x402 V2 and facilitator documentation. The guide documents the devnet CAIP-2 ID and an `exact` public facilitator; the facilitator guide says to verify `/supported` for the exact version, scheme and network before use. AgentVerse has not performed that runtime check or a settlement.

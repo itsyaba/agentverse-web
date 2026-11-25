@@ -2,11 +2,13 @@
 
 Status: **in progress**. This tracker translates [AGENTVERSE_PLAN.md](AGENTVERSE_PLAN.md) into work that can be checked. Complete the golden path before adding marketplace breadth or visual polish.
 
+**Planning hold:** November 25–26 are for preparation and rule/integration checks. Per founder direction, do not add feature code until the November 27 kickoff. The [pre-kickoff plan](docs/PREKICKOFF.md) is the execution order and scope-cut guide.
+
 **First build decision (Nov 25):** deliver a polished web mission control slice with clearly simulated fixture events, honest output and spending states, and a shared event reducer. The founder delegated scope and asked for no further questions. This first build is a stepping stone, not a substitute for M1's live provider and devnet acceptance criteria.
 
 **First build progress:** the responsive mission control preview, fixture event stream, spending state and replay controls are implemented and compile. Visual browser inspection and interaction tests remain open because this sandbox blocks browser startup and local server sockets.
 
-## M0 — Readiness and foundation (P0, Nov 25–26)
+## M0 — Readiness and foundation (P0, planning Nov 25–26; execution begins Nov 27)
 
 - [x] Read the full product specification and repository instructions; initialize the greenfield repository.
 - [x] Check the public event dates and prize tracks. The official site lists Nov 27–29, 2026 and Best App Overall plus Solana Mobile. The FAQ answers and exact submission time still need confirmation in the participant dashboard.
