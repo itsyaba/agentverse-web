@@ -1,0 +1,23 @@
+{
+  "name": "@agentverse/web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --webpack",
+    "lint": "eslint app",
+    "typecheck": "tsc --noEmit",
+    "build": "next build --webpack"
+  },
+  "dependencies": {
+    "@agentverse/contracts": "workspace:*",
+    "next": "16.2.6",
+    "react": "19.2.4",
+    "react-dom": "19.2.4"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.4",
+    "typescript": "5.9.3"
+  }
+}

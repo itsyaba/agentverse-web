@@ -8,11 +8,12 @@
     "typescript-eslint": "8.66.0"
   },
   "scripts": {
-    "dev": "pnpm dev:api",
+    "dev": "pnpm --parallel --filter @agentverse/api --filter @agentverse/web dev",
+    "dev:web": "pnpm --filter @agentverse/web dev",
     "dev:api": "pnpm --filter @agentverse/api dev",
-    "lint": "pnpm --filter @agentverse/contracts --filter @agentverse/api lint",
-    "typecheck": "pnpm --filter @agentverse/contracts --filter @agentverse/api typecheck",
+    "lint": "pnpm --filter @agentverse/contracts --filter @agentverse/api --filter @agentverse/web lint",
+    "typecheck": "pnpm --filter @agentverse/contracts --filter @agentverse/api --filter @agentverse/web typecheck",
     "test": "pnpm --filter @agentverse/contracts test",
-    "build": "pnpm --filter @agentverse/contracts --filter @agentverse/api build"
+    "build": "pnpm --filter @agentverse/contracts --filter @agentverse/api --filter @agentverse/web build"
   }
 }

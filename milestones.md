@@ -2,6 +2,10 @@
 
 Status: **in progress**. This tracker translates [AGENTVERSE_PLAN.md](AGENTVERSE_PLAN.md) into work that can be checked. Complete the golden path before adding marketplace breadth or visual polish.
 
+**First build decision (Nov 25):** deliver a polished web mission control slice with clearly simulated fixture events, honest output and spending states, and a shared event reducer. The founder delegated scope and asked for no further questions. This first build is a stepping stone, not a substitute for M1's live provider and devnet acceptance criteria.
+
+**First build progress:** the responsive mission control preview, fixture event stream, spending state and replay controls are implemented and compile. Visual browser inspection and interaction tests remain open because this sandbox blocks browser startup and local server sockets.
+
 ## M0 — Readiness and foundation (P0, Nov 25–26)
 
 - [x] Read the full product specification and repository instructions; initialize the greenfield repository.
@@ -9,7 +13,7 @@ Status: **in progress**. This tracker translates [AGENTVERSE_PLAN.md](AGENTVERSE
 - [ ] Confirm prebuilding, open source, AI tool, team, mobile eligibility, and deadline rules in the official participant dashboard. Record evidence in `docs/BUILD_LOG.md`.
 - [ ] Create a strict TypeScript pnpm workspace with web, API, worker, providers and shared contracts only as each becomes runnable. Commit a lockfile; add lint, typecheck, test and build commands. **Started:** contracts and API are present and pass local typecheck/lint; dependency installation and lockfile remain blocked.
 - [ ] Document fixture and live configuration, secret boundaries and setup in README and `.env.example`.
-- [ ] Establish local Supabase migrations, Auth, tenant isolation and seeded public provider metadata. Verify migrations and an authorized company creation path.
+- [ ] Establish local Supabase migrations, Auth, tenant isolation and seeded public provider metadata. Verify migrations and an authorized company creation path. **Started:** an initial schema and read policies are drafted; no database is available for migration or two-user isolation tests.
 - [ ] Implement health/readiness endpoints and a fixture mode that boots without paid credentials. **Started:** endpoints and mode validation are written and typechecked; this sandbox did not permit the local socket smoke test.
 - [ ] Check x402 V2 devnet facilitator, supported asset, RPC, buyer/recipient wallets and Android development tooling. Select a verified direct devnet fallback if x402 cannot settle.
 
@@ -17,7 +21,7 @@ Status: **in progress**. This tracker translates [AGENTVERSE_PLAN.md](AGENTVERSE
 
 ## M1 — First useful mission (P0, Nov 27)
 
-- [ ] Define runtime validated mission, task, offer, money, artifact and event contracts. Reject invalid or cyclic plans before spending.
+- [ ] Define runtime validated mission, task, offer, money, artifact and event contracts. Reject invalid or cyclic plans before spending. **Started:** plan validation, money/status schemas, a first event union and replay projection exist; offer/artifact contracts and persistent validation remain.
 - [ ] Persist missions, task DAG, jobs and sequenced events; enforce company membership for every read and mutation.
 - [ ] Add atomic budget reservation, idempotent payment intents, approval threshold, confirmation/reconciliation and receipt storage.
 - [ ] Build ATLAS's bounded planner/executor and runtime provider selection. Use a visibly labeled template planner only when live model access is unavailable.
