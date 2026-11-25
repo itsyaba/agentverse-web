@@ -1,0 +1,22 @@
+# AgentVerse
+
+AgentVerse is a planned visual AI agent economy for the Dev3pack Global Hackathon. The golden path is a budgeted mission that discovers a research service, buys it with a verified Solana devnet payment, produces a source-linked report and audio briefing, and shows recorded activity in a replayable city.
+
+**Current state:** Phase 0 foundation. The API exposes health and honest readiness; mission execution, payments, authentication and the 3D city are not implemented yet. See [milestones.md](milestones.md) and [docs/BUILD_LOG.md](docs/BUILD_LOG.md).
+
+## Local setup
+
+Requires Node 20.9+ and pnpm 12. Copy `.env.example` to `.env` and keep secrets out of Git. Fixture mode requires no paid API credentials.
+
+```bash
+pnpm install
+pnpm dev:api
+```
+
+The API listens on port 4000 by default. `GET /health` reports process liveness; `GET /ready` reports integration status without claiming live settlement. Other root scripts are defined as their apps become runnable. Package installation may need network access because the local registry was unavailable in the initial workspace session.
+
+## Safety boundaries
+
+Only Solana devnet is permitted. Fixture payments must be visibly labeled as simulated and never receive Explorer links. Live mode cannot start with the fixture payment adapter. Credentials and signing keys are server-only and must not be committed.
+
+The repository can remain private during development, but the hackathon may require an open-source submission; verify the official dashboard rules before submitting.
