@@ -61,6 +61,20 @@ async function loadTasks(db: Queryable, missionId: string): Promise<TaskRow[]> {
 
 const sha256 = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
+/**
+ * Run task/artifact progress in a transaction that locks the mission row first (same order as
+ * cancellation) and does nothing once the mission is terminal, so no progress event can follow
+ * mission.cancelled/failed/completed. Payment reconciliation is deliberately not gated by this.
+ */
+async function withActiveMission(pool: Pool, missionId: string, work: (client: Queryable) => Promise<void>): Promise<boolean> {
+  return withTransaction(pool, async (client) => {
+    const { rows } = await client.query<{ status: string }>('select status from public.missions where id = $1 for update', [missionId]);
+    if (!rows[0] || TERMINAL.has(rows[0].status)) return false;
+    await work(client);
+    return true;
+  });
+}
+
 /** Store one artifact per task and kind; a retry returns the existing row instead of duplicating it. */
 async function storeArtifact(db: Queryable, input: {
   missionId: string; taskId: string; kind: 'research' | 'report' | 'narration_script' | 'audio';
@@ -81,7 +95,7 @@ async function storeArtifact(db: Queryable, input: {
 }
 
 async function failTask(ctx: ExecutorContext, missionId: string, task: TaskRow, code: string): Promise<void> {
-  await withTransaction(ctx.pool, async (client) => {
+  await withActiveMission(ctx.pool, missionId, async (client) => {
     const { rowCount } = await client.query(
       `update public.tasks set status = 'failed', error_code = $2, completed_at = now()
        where id = $1 and status not in ('completed', 'failed', 'cancelled')`, [task.id, code]);
@@ -133,7 +147,7 @@ async function planMission(ctx: ExecutorContext, mission: MissionRow): Promise<v
   if (plan.fallbackReason && ctx.config.llm) {
     process.stdout.write(`${JSON.stringify({ level: 'warn', event: 'planner.fallback', missionId: mission.id, reason: plan.fallbackReason })}\n`);
   }
-  await withTransaction(ctx.pool, async (client) => {
+  await withActiveMission(ctx.pool, mission.id, async (client) => {
     const { rows } = await client.query<{ status: string }>('select status from public.missions where id = $1 for update', [mission.id]);
     if (rows[0]!.status !== 'planning') return;
     const ids = new Map<string, string>();
@@ -208,7 +222,7 @@ async function dependencyArtifact(db: Queryable, task: TaskRow, kind: string): P
 }
 
 async function runAnalysis(ctx: ExecutorContext, mission: MissionRow, task: TaskRow): Promise<void> {
-  await withTransaction(ctx.pool, async (client) => {
+  await withActiveMission(ctx.pool, mission.id, async (client) => {
     await client.query('update public.tasks set attempt = attempt + 1 where id = $1', [task.id]);
     await startTask(client, mission.id, task.id, ATLAS_AGENT_ID);
   });
@@ -230,7 +244,7 @@ async function runAnalysis(ctx: ExecutorContext, mission: MissionRow, task: Task
   } else {
     report = buildFixtureReport(mission.objective, research);
   }
-  await withTransaction(ctx.pool, async (client) => {
+  await withActiveMission(ctx.pool, mission.id, async (client) => {
     const stored = await storeArtifact(client, { missionId: mission.id, taskId: task.id, kind: 'report', mode: report.mode, content: report });
     await storeArtifact(client, {
       missionId: mission.id, taskId: task.id, kind: 'narration_script', mode: report.mode, content: { script: report.narrationScript },
@@ -252,7 +266,7 @@ async function runPaidTask(ctx: ExecutorContext, mission: MissionRow, task: Task
     }
     offerId = offer.offer_id;
     agentId = offer.agent_id;
-    await withTransaction(ctx.pool, async (client) => {
+    await withActiveMission(ctx.pool, mission.id, async (client) => {
       await client.query(`update public.tasks set agent_id = $2, offer_id = $3, status = 'awaiting_payment' where id = $1`,
         [task.id, offer.agent_id, offer.offer_id]);
       await emit(client, mission.id, 'agent.discovered', { taskId: task.id, agentId: offer.agent_id, offerId: offer.offer_id });
@@ -303,7 +317,7 @@ async function runPaidTask(ctx: ExecutorContext, mission: MissionRow, task: Task
     await failTask(ctx, mission.id, { ...task, agent_id: agentId }, 'PROVIDER_NOT_ALLOWED');
     return 'continue';
   }
-  await withTransaction(ctx.pool, async (client) => {
+  await withActiveMission(ctx.pool, mission.id, async (client) => {
     await client.query('update public.tasks set attempt = attempt + 1 where id = $1', [task.id]);
     await startTask(client, mission.id, task.id, agentId!);
   });
@@ -318,7 +332,7 @@ async function runPaidTask(ctx: ExecutorContext, mission: MissionRow, task: Task
       paymentHeaders: signature ? { 'x-payment-signature': signature } : { 'x-fixture-payment': intent.intent_id },
       body, resultSchema, timeoutMs: 90_000, fetchImpl: ctx.fetchImpl,
     });
-    await withTransaction(ctx.pool, async (client) => {
+    await withActiveMission(ctx.pool, mission.id, async (client) => {
       const stored = await storeArtifact(client, {
         missionId: mission.id, taskId: task.id, kind: task.capability === 'research' ? 'research' : 'audio',
         mode: result.mode, content: result, metadata: { providerSlug: offer.slug, purchaseKey: intent.intent_id },

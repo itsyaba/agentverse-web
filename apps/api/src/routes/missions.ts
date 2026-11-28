@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { createMissionRequestSchema, eventsQuerySchema, parseDecimalAmount } from '@agentverse/contracts';
-import { withTransaction, type Pool, type Queryable } from '@agentverse/db';
+import { cancelMission, withTransaction, type Pool, type Queryable } from '@agentverse/db';
 import { z } from 'zod';
 import type { AppConfig } from '../config.js';
 import { requireCompanyMember, requireMissionMember } from '../access.js';
@@ -191,22 +191,7 @@ export function missionsRouter(pool: Pool, config: AppConfig): Router {
       await requireMissionMember(client, userId, missionId, { lock: true });
       const { rows } = await client.query<{ status: string }>('select status from public.missions where id = $1', [missionId]);
       if (TERMINAL.has(rows[0]!.status)) throw new ApiError(409, 'MISSION_TERMINAL', 'Mission has already finished');
-      // Release only reservations that have not been submitted to a chain.
-      // Submitted/unknown payments stay reserved until reconciliation settles them.
-      const open = await client.query<{ id: string }>(
-        `select id from public.payment_intents where mission_id = $1
-           and status in ('proposed', 'reserved', 'awaiting_approval', 'authorized')`, [missionId]);
-      for (const intent of open.rows) {
-        await client.query(`select public.fail_payment($1, 'MISSION_CANCELLED')`, [intent.id]);
-      }
-      await client.query(`update public.jobs set status = 'cancelled', updated_at = now()
-                          where mission_id = $1 and status = 'queued'`, [missionId]);
-      await client.query(`update public.tasks set status = 'cancelled', completed_at = now()
-                          where mission_id = $1 and status not in ('completed', 'failed', 'cancelled')`, [missionId]);
-      await client.query(`update public.missions set status = 'cancelled', failure_code = 'FOUNDER_CANCELLED',
-                            completed_at = now() where id = $1`, [missionId]);
-      await client.query(`select public.append_mission_event($1, 'mission.cancelled', $2)`,
-        [missionId, JSON.stringify({ reasonCode: 'FOUNDER_CANCELLED' })]);
+      await cancelMission(client, missionId);
     });
     response.json({ mission: await loadMission(pool, missionId) });
   });

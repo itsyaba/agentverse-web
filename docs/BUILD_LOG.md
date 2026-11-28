@@ -159,3 +159,26 @@ M5 needs `LLM_API_KEY`/`LLM_MODEL`, `FIRECRAWL_API_KEY`, `ELEVENLABS_API_KEY` + 
     - no page errors
   - Headless Chromium rendered WebGL. The screenshot was checked by eye.
 - Limitations: no camera focus animation on selection. Labels can overlap at extreme zoom or rotation. Replay steps evenly rather than using recorded timing. On mobile widths the city is a fixed-height panel.
+
+## 2026-11-28 — M10 reliability, docs (live run pending)
+
+- **Bug found by a new test:** the worker kept writing `task.completed`/`artifact.created` after a founder cancelled during a paid call.
+  - Cause: progress transactions did not check mission state.
+  - Fix: `withActiveMission` in `apps/worker/src/executor.ts` locks the mission row first (same lock order as `cancelMission`) and skips progress writes once the mission is terminal. Payment reconciliation is not gated.
+  - Cancellation logic moved into `@agentverse/db` `cancelMission`, used by the API route and by tests. It fails open intents with `MISSION_CANCELLED`, cancels jobs and tasks, and appends `mission.cancelled`.
+- **New worker integration tests:**
+  - expired approval (no payment, reservation released, `APPROVAL_EXPIRED`)
+  - cancel while a paid call is in flight (no further purchases; `mission.cancelled` is the last event)
+  - provider error after payment (payment kept, `TASK_FAILED`, `RESEARCH_UNAVAILABLE`)
+  - prompt injection in research results (no extra calls, purchases or spend; only allowlisted origins contacted)
+- **New E2E test** (`apps/web/e2e/no-webgl-mobile.spec.ts`): 390×844 viewport with WebGL contexts disabled.
+  - The fallback message and all four buildings show `done`.
+  - No horizontal overflow.
+  - Keyboard-only replay works: Enter on Replay, then Home/End on the scrubber.
+  - No page errors.
+- **UI fixes from the phone screenshot:**
+  - The end-of-replay control now says "Play again", so there are no longer two "Replay" buttons.
+  - The no-WebGL box shrinks to its message instead of filling a screen.
+- **Plan §17 test matrix.** Covered by automated tests: plan validation and cycles; concurrent reservations; wrong terms; approval threshold; reject/expire; duplicate request and worker restart; RPC timeout → unknown; paid provider error; tenant isolation; prompt injection; replay equivalence; fixture labels; WebGL off. Realtime disconnect is covered by the reducer's duplicate/gap tests plus poll catch-up, but has no disconnect E2E. Not covered: mobile wallet (M9 deferred).
+- **Docs:** `docs/ARCHITECTURE.md`, `docs/DEMO.md` and `docs/SECURITY.md` added. The README was rewritten; it was still describing M4.
+- **Pending for M10 exit:** a live devnet + content run with real signatures and a recording (needs keys and a funded buyer), and confirmation of the submission rules and open-source requirement.

@@ -93,7 +93,7 @@ Legend: `[x]` done and verified · `[ ]` open · **Blocked:** needs something fr
 
 **Exit:** the city reacts to live stored events, and replay reaches the same final state.
 
-## M9 — Android companion (Dec 2–3, optional mobile track)
+## M9 — Android companion (Dec 2–3, optional mobile track) — ⏸ deferred
 
 - [ ] Expo Android development build with Mobile Wallet Adapter.
 - [ ] Sign-in, mission list/detail, approval detail with stored-intent approve/reject, receipts.
@@ -101,12 +101,14 @@ Legend: `[x]` done and verified · `[ ]` open · **Blocked:** needs something fr
 
 **Exit:** a mobile approval resumes a paused mission on a real Android device or emulator. If skipped, the README says so.
 
-## M10 — Reliability, polish and submission (Dec 3–4)
+**Status:** deferred until the track requirements are confirmed. The README states it. The Android SDK, the `Tigu_Pixel` AVD and the solana-mobile `expo-kit-minimal` template (Expo SDK 58, `@wallet-ui/react-native-kit`) were checked and are ready to use.
 
-- [ ] Test the matrix in plan §17: cancellation, rejected/expired approval, insufficient budget, duplicate request, provider timeout, uncertain settlement, restart/reconnect, tenant isolation, prompt injection, WebGL off.
-- [ ] Responsive layouts, keyboard access and readable error states on real browser sizes.
+## M10 — Reliability, polish and submission (Dec 3–4) — 🟡 code done; live run and submission pending
+
+- [x] Test the matrix in plan §17: cancellation, rejected/expired approval, insufficient budget, duplicate request, provider timeout, uncertain settlement, restart/reconnect, tenant isolation, prompt injection, WebGL off.
+- [x] Responsive layouts, keyboard access and readable error states on real browser sizes.
 - [ ] Clean-setup fixture run and live devnet run; save real signatures and a screen recording (no secrets).
-- [ ] `docs/ARCHITECTURE.md`, `docs/DEMO.md`, `docs/SECURITY.md`; README limitations.
+- [x] `docs/ARCHITECTURE.md`, `docs/DEMO.md`, `docs/SECURITY.md`; README limitations.
 - [ ] Confirm submission fields and open-source requirement; publish the repository if required.
 
 **Exit:** a repeatable demo whose claims match the evidence.

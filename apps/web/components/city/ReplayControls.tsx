@@ -11,7 +11,7 @@ type Props = {
 export function ReplayControls({ cursor, total, playing, speed, onPlay, onPause, onSpeed, onSeek, onReset }: Props) {
   return (
     <div className="replay" role="group" aria-label="Replay controls">
-      <button type="button" className="button button--quiet" onClick={playing ? onPause : onPlay} disabled={total === 0}>{playing ? 'Pause' : cursor >= total ? 'Replay' : 'Play'}</button>
+      <button type="button" className="button button--quiet" onClick={playing ? onPause : onPlay} disabled={total === 0}>{playing ? 'Pause' : cursor >= total ? 'Play again' : 'Play'}</button>
       <button type="button" className="button button--quiet" onClick={onReset}>Reset</button>
       <label className="replay__speed">Speed
         <select className="field" value={speed} onChange={(e) => onSpeed(Number(e.target.value) as ReplaySpeed)}>

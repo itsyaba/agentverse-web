@@ -56,3 +56,25 @@ export async function mapDbErrors<T>(work: () => Promise<T>): Promise<T> {
     throw toDbPolicyError(error) ?? error;
   }
 }
+
+/**
+ * Cancel a non-terminal mission inside the caller's transaction (mission row already locked).
+ * Releases only reservations that never reached a chain; submitted/unknown payments stay
+ * reserved until reconciliation settles them.
+ */
+export async function cancelMission(client: Queryable, missionId: string, reasonCode = 'FOUNDER_CANCELLED'): Promise<void> {
+  const open = await client.query<{ id: string }>(
+    `select id from public.payment_intents where mission_id = $1
+       and status in ('proposed', 'reserved', 'awaiting_approval', 'authorized')`, [missionId]);
+  for (const intent of open.rows) {
+    await client.query(`select public.fail_payment($1, 'MISSION_CANCELLED')`, [intent.id]);
+  }
+  await client.query(`update public.jobs set status = 'cancelled', updated_at = now()
+                      where mission_id = $1 and status = 'queued'`, [missionId]);
+  await client.query(`update public.tasks set status = 'cancelled', completed_at = now()
+                      where mission_id = $1 and status not in ('completed', 'failed', 'cancelled')`, [missionId]);
+  await client.query(`update public.missions set status = 'cancelled', failure_code = $2,
+                        completed_at = now() where id = $1`, [missionId, reasonCode]);
+  await client.query(`select public.append_mission_event($1, 'mission.cancelled', $2)`,
+    [missionId, JSON.stringify({ reasonCode })]);
+}

@@ -1,35 +1,53 @@
 # AgentVerse
 
-AgentVerse is a planned visual AI agent economy for the Dev3pack Global Hackathon. The golden path is a budgeted mission that discovers a research service, buys it with a verified Solana devnet payment, produces a source-linked report and audio briefing, and shows recorded activity in a replayable city.
+AgentVerse is a visual AI agent economy built for the Dev3pack Global Hackathon. A founder gives ATLAS a mission and a capped test budget. ATLAS discovers paid services at runtime: SCOUT does web research with Firecrawl and ECHO produces an audio briefing with ElevenLabs. It buys each service with a verified Solana **devnet** payment, writes a source-cited report, and shows every recorded step in a replayable 3D city.
 
-**Current state (M4):** an authenticated mission API (Supabase Auth, tenant isolation, idempotent POSTs), a Postgres schema with atomic budget reservation, and a durable worker in which ATLAS plans a mission, discovers SCOUT and ECHO in the registry, pays them, and stores a report and audio artifact. Everything runs in **fixture mode**: research sources are placeholders, no audio is generated, and payments are `simulated` with no transaction or receipt. Live AI/research/audio (M5), devnet payments (M6), the web app on the API (M7) and the 3D city (M8) are not implemented yet. See [milestones.md](milestones.md) and [docs/BUILD_LOG.md](docs/BUILD_LOG.md).
+Golden path: mission → discovery → paid service → useful result → live city → receipt → replay.
 
-## Local setup
+## What works
 
-Requires Node 20.9+ (CI uses Node 24) and pnpm 12. Copy `.env.example` to `.env` and keep secrets out of Git. Fixture mode needs no paid API credentials.
+- **Web app** (Next.js): sign-in, companies, missions with a budget cap and auto-approve limit, approve/reject of exact payment intents, a cited report, audio playback, and a live event log over Supabase Realtime with a polling fallback.
+- **3D city** (React Three Fiber): buildings, payment arcs and data packets are derived from the same reducer as the event log. Replay runs read-only over stored events. There is a keyboard-accessible building list and a no-WebGL fallback.
+- **API + durable worker**: tenant-isolated, with idempotent POSTs. Jobs are leased and survive crashes. Budget reservation is atomic, approvals expire, cancellation is safe, and lost provider responses are retried without paying twice.
+- **Content**: an OpenAI-compatible planner/analyst with citation validation, Firecrawl search, and ElevenLabs MP3 generation into private storage. Each one has a clearly labeled fixture mode.
+- **Payments**: `fixture` (labeled **simulated**, never given an Explorer link) or `direct-devnet` (Solana Kit memo + `TransferChecked`). A payment counts as confirmed only after parsed-transaction verification. Uncertain settlements are recorded as `unknown` and reconciled, never re-sent.
+
+## Known limitations
+
+- **No x402.** No devnet facilitator could be verified, so live payments are direct devnet transfers and are labeled "not x402".
+- **Live runs not yet recorded.** Live content and devnet payments are implemented and tested against stubs and a fake chain. A real run needs API keys and a funded devnet wallet (see [docs/DEMO.md](docs/DEMO.md)).
+- **No Android companion.** M9 was deferred, so there is no mobile wallet approval yet.
+- **Custodial test wallet.** The worker holds the test buyer keypair. There is no password reset or member invites, and no rate limiting.
+- See [docs/SECURITY.md](docs/SECURITY.md) for the full list.
+
+## Setup
+
+Requires Node 20.9+, pnpm 12 and Docker (for local Supabase). Fixture mode needs no paid credentials.
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm dev          # web :3000, API :4000, worker, SCOUT :4021, ECHO :4022
-pnpm check        # lint + typecheck + test + build
+cp .env.example .env     # fill keys from `pnpm db:status`; never commit .env
+pnpm db:start            # local Supabase: API :54321, Postgres :54322, Studio :54323
+pnpm db:reset            # migrations + seed (destroys local data only)
+pnpm dev                 # web :3000, API :4000, worker, SCOUT :4021, ECHO :4022
 ```
 
-Database (needs Docker):
+## Tests
 
 ```bash
-pnpm db:start     # local Supabase: API :54321, Postgres :54322, Studio :54323
-pnpm db:reset     # re-apply migrations and supabase/seed.sql from zero (destroys local data)
-pnpm test:db      # DB, API and worker integration tests against the local stack (real Auth tokens, real provider HTTP)
+pnpm check        # lint + typecheck + unit tests + build
+pnpm test:db      # DB, API, worker and provider integration tests against local Supabase
+pnpm test:e2e     # Playwright: golden path with approvals, city and replay; no-WebGL phone-width city
 ```
 
-Individual checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`. Single apps: `pnpm dev:web`, `pnpm dev:api`, `pnpm dev:worker`, `pnpm dev:providers`.
+## Docs
 
-For the API, copy `.env.example` to `.env`; its `DATABASE_URL` and `SUPABASE_URL` point at the local stack. API routes live under `/v1` and need a Supabase access token; POST routes need an `Idempotency-Key` header. The web preview still runs entirely in the browser and does not call the API yet (M7). `GET /health` reports process liveness; `GET /ready` returns 200 once the database and auth are reachable, and lists every integration's mode.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): components, execution, payment states, events and replay
+- [docs/DEMO.md](docs/DEMO.md): fixture and live demo runbook
+- [docs/SECURITY.md](docs/SECURITY.md): boundaries and known gaps
+- [milestones.md](milestones.md) and [docs/BUILD_LOG.md](docs/BUILD_LOG.md): progress and verified results
+- [AGENTVERSE_PLAN.md](AGENTVERSE_PLAN.md): full specification
 
-Starting a mission (`POST /v1/missions/:id/start`) only queues a job; the worker picks it up and drives it. The worker calls only provider origins in `PROVIDER_ALLOWLIST` and authenticates with `INTERNAL_SERVICE_TOKEN` (shared by worker and providers, at least 32 characters; the `.env.example` value is a local placeholder).
+## Safety
 
-## Safety boundaries
-
-Only Solana devnet is permitted. Fixture payments must be visibly labeled as simulated and never receive Explorer links. Live mode cannot start with the fixture payment adapter. Credentials and signing keys are server-only and must not be committed.
-
-The repository can remain private during development, but the hackathon may require an open-source submission; verify the official dashboard rules before submitting.
+Solana devnet only, with isolated test keys and no real funds. Live mode refuses fixture payments, and mainnet RPCs are refused. Secrets stay server-side and out of Git. Model output, web content and provider responses are treated as untrusted data.
