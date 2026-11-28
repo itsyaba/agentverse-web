@@ -176,6 +176,10 @@ describe.skipIf(!configured)('API (local Supabase integration)', () => {
     expect(offers.status).toBe(200);
     const scout = offers.body.offers.find((o: { agent: { slug: string } }) => o.agent.slug === 'scout');
     expect(scout).toMatchObject({ capability: 'research', price: { baseUnits: '100000', decimals: 6 } });
+    const directory = await get('/v1/agents/directory', alice);
+    expect(directory.status).toBe(200);
+    expect(directory.body.agents.map((a: { slug: string }) => a.slug)).toEqual(expect.arrayContaining(['atlas', 'scout', 'echo']));
+    expect(Object.keys(directory.body.agents[0]).sort()).toEqual(['id', 'name', 'role', 'slug']);
 
     // Drive a reservation above the auto limit directly through the database function,
     // as the worker will in M4, then decide it through the API.

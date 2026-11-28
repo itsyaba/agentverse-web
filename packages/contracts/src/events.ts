@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { moneySchema } from './primitives.js';
+import { moneySchema } from './primitives.ts';
 
 const id = z.string().min(1).max(80);
 const reasonCode = z.string().regex(/^[A-Z][A-Z0-9_]{1,63}$/);

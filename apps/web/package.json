@@ -4,17 +4,21 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "lint": "eslint app",
+    "lint": "eslint app lib components e2e playwright.config.ts",
+    "test:e2e": "next build && playwright test",
     "typecheck": "tsc --noEmit",
     "build": "next build"
   },
   "dependencies": {
     "@agentverse/contracts": "workspace:*",
+    "@next/env": "16.2.6",
+    "@supabase/supabase-js": "2.119.2",
     "next": "16.2.6",
     "react": "19.2.4",
     "react-dom": "19.2.4"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.0",
     "@types/node": "24.19.2",
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.4",

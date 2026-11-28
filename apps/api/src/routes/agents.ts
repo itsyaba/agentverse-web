@@ -7,6 +7,13 @@ const querySchema = z.object({ capability: capabilitySchema.optional() });
 
 export function agentsRouter(pool: Pool): Router {
   const router = Router();
+  // Public names for agents that appear in mission events (including ATLAS, which sells nothing).
+  router.get('/directory', async (_request, response) => {
+    const { rows } = await pool.query<{ id: string; slug: string; name: string; role: string }>(
+      'select id, slug, name, role from public.agents order by name limit 200');
+    response.json({ agents: rows });
+  });
+
   router.get('/', async (request, response) => {
     const { capability } = querySchema.parse(request.query);
     const { rows } = await pool.query<{

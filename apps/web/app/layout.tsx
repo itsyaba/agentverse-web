@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import './app.css';
 
 export const metadata: Metadata = {
-  title: 'Mission control · AgentVerse',
+  title: 'AgentVerse',
   description: 'Plan a bounded mission and inspect every agent handoff, result and payment state.',
 };
 

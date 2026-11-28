@@ -73,13 +73,13 @@ Legend: `[x]` done and verified · `[ ]` open · **Blocked:** needs something fr
 
 **Exit:** at least one real, confirmed devnet payment is tied to a specific service request, with an Explorer link and a stored receipt.
 
-## M7 — Web app on the real API (Dec 1–2)
+## M7 — Web app on the real API (Dec 1–2) ✅
 
-- [ ] Supabase Auth sign-in, company setup, mission list and mission form.
-- [ ] Mission detail: tasks, budget (cap/reserved/spent/remaining), event feed, report with source links, audio player, receipts, approvals.
-- [ ] Private Realtime subscription with ordered catch-up, dedupe and gap detection.
-- [ ] Live, fixture, replay, pending, confirmed, failed and unknown states are visually distinct.
-- [ ] Playwright golden-path test in fixture mode.
+- [x] Supabase Auth sign-in, company setup, mission list and mission form.
+- [x] Mission detail: tasks, budget (cap/reserved/spent/remaining), event feed, report with source links, audio player, receipts, approvals.
+- [x] Private Realtime subscription with ordered catch-up, dedupe and gap detection.
+- [x] Live, fixture, replay, pending, confirmed, failed and unknown states are visually distinct.
+- [x] Playwright golden-path test in fixture mode.
 
 **Exit:** a founder runs and inspects the whole golden path in the browser without developer tools.
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyMissionEvent, assertReportCitations, initialMissionView, missionEventSchema, parseMissionPlan, paymentTotals, taskByKey,
-} from './index.js';
+} from './index.ts';
 
 const task = (id: string, dependsOn: string[] = []) => ({
   id, capability: 'research', input: {}, dependsOn,

@@ -1,14 +1,14 @@
 import { z } from 'zod';
 
-export * from './primitives.js';
-import { missionPlanSchema } from './primitives.js';
+export * from './primitives.ts';
+import { missionPlanSchema } from './primitives.ts';
 
-export { applyMissionEvent, initialMissionView, paymentTotals, taskByKey } from './replay.js';
-export * from './events.js';
-export * from './services.js';
-export * from './money.js';
-export * from './api.js';
-export type { MissionView, TaskView, PaymentView } from './replay.js';
+export { applyMissionEvent, initialMissionView, paymentTotals, taskByKey } from './replay.ts';
+export * from './events.ts';
+export * from './services.ts';
+export * from './money.ts';
+export * from './api.ts';
+export type { MissionView, TaskView, PaymentView } from './replay.ts';
 
 /** Reject missing dependencies, duplicate IDs and cycles before any external effect. */
 export function parseMissionPlan(input: unknown): z.infer<typeof missionPlanSchema> {

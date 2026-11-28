@@ -97,3 +97,21 @@ M5 needs `LLM_API_KEY`/`LLM_MODEL`, `FIRECRAWL_API_KEY`, `ELEVENLABS_API_KEY` + 
 - Devnet run: `pnpm setup:devnet` created isolated keypairs (buyer `FGvfTYZn4Xw4HSViLJVCKrutYZzc5LmiqLGBMdUe9P1Y`, scout `CLXsjQ8j3nXqLqAfkxbZz6PRk9NUrp6JEq5EUCDgNBJk`, echo `A8fdmK1ZkJGquJC68Ed4Fgtw4ty4sNrKTR8UrbsRHH2L`) in gitignored `.secrets/devnet/`. `requestAirdrop` on the public RPC returned HTTP 410, so no SOL, mint or token account was created. `pnpm check:devnet` → devnet genesis ok, USDC mint `4zMMC9…DncDU` is an SPL mint with 6 decimals (matches Circle's docs); buyer balance and recipient token accounts FAIL (unfunded).
 - Verified: `pnpm check` exit 0 (solana 10 new); `pnpm test:db` → db 11, api 12, worker 11 (4 new live-payment tests with a fake chain), echo 4.
 - Not yet proven: a real devnet transfer and provider-side RPC verification against a real transaction.
+
+## 2026-11-28 — M7 web app on the real API
+
+- Pages: `/` sign-in/sign-up (Supabase Auth, email + password), `/missions` (company setup, mission form, recent missions, pending approvals), `/missions/[id]` (budget, tasks, payments with approve/reject, cited report, audio briefing, event log), `/demo` (the earlier offline fixture preview, unchanged).
+- The browser uses the Supabase anon key only for auth and Realtime. All data comes through the API with the user's bearer token. Every POST sends one Idempotency-Key per user intent, reused on retry.
+- Events: catch-up from `GET /events?after=` is the source of truth, applied through the shared `applyMissionEvent` reducer after `missionEventSchema` validation. Invalid events are counted and never applied. Duplicates are ignored, and a gap holds later events back. Migration `202611290003_realtime_events.sql` adds `mission_events` to `supabase_realtime`. An insert notification (RLS-filtered) only triggers a fetch. A 4 s poll runs when Realtime is down, and a 16 s safety poll when it is up.
+- States: one chip vocabulary (`components/state-chip.tsx`). Simulated is dashed grey, fixture amber, pending/approval yellow, confirmed green, unknown orange, failed red, live blue. The Explorer link appears only for `confirmed` payments with a stored receipt. Submitted/unknown signatures read "not confirmed; do not treat as paid". `direct-devnet` is labeled "direct devnet transfer (not x402)". Report recommendations with `basis: suggestion` are tagged "ATLAS suggestion, not sourced". Source links render only for http(s), with `rel="noopener noreferrer nofollow"`.
+- API: `GET /v1/agents/directory` (id, slug, name, role) so events can show agent names, including ATLAS.
+- Build fix: Turbopack could not resolve the `./x.js` → `x.ts` specifiers in `@agentverse/contracts`. That package now imports `./x.ts`, and `allowImportingTsExtensions` is set in the base tsconfig. All packages are `noEmit` and run through tsx/vitest, so nothing else changed.
+- Root `.env` is loaded by `next.config.ts` (`@next/env`). `NEXT_PUBLIC_SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_ANON_KEY` fall back to `SUPABASE_URL`/`SUPABASE_ANON_KEY`.
+- Verified:
+  - `pnpm check` exit 0.
+  - `pnpm test:db`: db 11, api 12 (directory assertion added), worker 11, echo 4.
+  - `pnpm test:e2e` passed. This is Playwright 1.65.0, headless Chromium 1254, against real local Supabase, API, worker, SCOUT, ECHO and `next start`. The run signs up, creates a company, creates a mission with auto-approve below the price, checks that Realtime connects, starts the mission, approves two payments and reaches `completed`. It also checks:
+    - two `simulated` chips, no Explorer links, and fixture labels on the report and audio
+    - event sequence 1..n with no gaps
+    - a reload rebuilds the same event count
+- Limitations: no password reset or magic link. Company switching exists, but there are no member invites. Audio loads as a blob through the API, with no streaming or range requests. `/missions` refreshes every 10 s rather than via Realtime.

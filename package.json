@@ -31,6 +31,7 @@
     "test:db": "scripts/with-local-supabase.sh pnpm --filter @agentverse/db --filter @agentverse/api --filter @agentverse/worker --filter @agentverse/provider-echo test",
     "setup:devnet": "pnpm --filter @agentverse/solana setup:devnet",
     "check:devnet": "pnpm --filter @agentverse/solana check:devnet",
-    "devnet:register": "pnpm --filter @agentverse/worker devnet:register"
+    "devnet:register": "pnpm --filter @agentverse/worker devnet:register",
+    "test:e2e": "scripts/with-local-supabase.sh pnpm --filter @agentverse/web test:e2e"
   }
 }

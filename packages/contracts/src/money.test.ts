@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatBaseUnits, parseDecimalAmount } from './money.js';
+import { formatBaseUnits, parseDecimalAmount } from './money.ts';
 
 describe('money', () => {
   it('converts decimals to base units exactly', () => {

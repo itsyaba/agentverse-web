@@ -15,3 +15,5 @@ wallets/
 .impeccable/mocks/
 .impeccable/review/
 .secrets/
+test-results/
+playwright-report/

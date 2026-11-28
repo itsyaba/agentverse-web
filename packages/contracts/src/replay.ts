@@ -1,7 +1,7 @@
-import type { MissionEvent } from './events.js';
-import type { MissionStatus, Money, PaymentStatus, TaskStatus } from './primitives.js';
+import type { MissionEvent } from './events.ts';
+import type { MissionStatus, Money, PaymentStatus, TaskStatus } from './primitives.ts';
 
-export type { MissionEvent } from './events.js';
+export type { MissionEvent } from './events.ts';
 
 export type TaskView = {
   id: string;
