@@ -83,13 +83,13 @@ Legend: `[x]` done and verified · `[ ]` open · **Blocked:** needs something fr
 
 **Exit:** a founder runs and inspects the whole golden path in the browser without developer tools.
 
-## M8 — 3D city and replay (Dec 2)
+## M8 — 3D city and replay (Dec 2) ✅
 
-- [ ] Procedural isometric city in R3F: HQ (ATLAS), lab (SCOUT), broadcast tower (ECHO), bank (treasury).
-- [ ] Event → scene mapping through the same pure reducer used for status and replay.
-- [ ] Selection panels, payment particles (pending vs confirmed), data routes and status labels.
-- [ ] Replay controls: play/pause, 0.5x/1x/2x, scrub, reset; explicit REPLAY mode with no side effects.
-- [ ] Reduced motion, capped pixel ratio, lazy-loaded Canvas and a non-WebGL fallback.
+- [x] Procedural isometric city in R3F: HQ (ATLAS), lab (SCOUT), broadcast tower (ECHO), bank (treasury).
+- [x] Event → scene mapping through the same pure reducer used for status and replay.
+- [x] Selection panels, payment particles (pending vs confirmed), data routes and status labels.
+- [x] Replay controls: play/pause, 0.5x/1x/2x, scrub, reset; explicit REPLAY mode with no side effects.
+- [x] Reduced motion, capped pixel ratio, lazy-loaded Canvas and a non-WebGL fallback.
 
 **Exit:** the city reacts to live stored events, and replay reaches the same final state.
 

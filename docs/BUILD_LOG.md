@@ -115,3 +115,47 @@ M5 needs `LLM_API_KEY`/`LLM_MODEL`, `FIRECRAWL_API_KEY`, `ELEVENLABS_API_KEY` + 
     - event sequence 1..n with no gaps
     - a reload rebuilds the same event count
 - Limitations: no password reset or magic link. Company switching exists, but there are no member invites. Audio loads as a blob through the API, with no streaming or range requests. `/missions` refreshes every 10 s rather than via Realtime.
+
+## 2026-11-28 — M8 3D city and replay
+
+- Packages: `three` 0.187.0, `@react-three/fiber` 9.8.2 (peer react >=19 <19.4), `@react-three/drei` 10.7.9, `@types/three` 0.187.0. All were published 4+ weeks ago. `vitest` 4.1.11 was added to web for pure-module tests.
+- Route: `/missions/[id]/city` (linked as "Open city" from mission detail).
+- The layout is a fixed diamond:
+  - ATLAS HQ at the center
+  - SCOUT Lab on the left
+  - ECHO Tower on the right
+  - Treasury at the front
+- Placeholder plots for future agents are hidden, not faked.
+- Separation of concerns:
+  - `lib/city/model.ts` derives a scene model from the shared `MissionView`. It covers building states, payment visuals, data packets, dependency links, the approval beacon, focus and sequence gap.
+  - `lib/city/replay.ts` (`viewAt`) rebuilds a view from the first n stored events with `applyMissionEvent`.
+  - R3F components only render the model. They make no fetches and have no side effects.
+- Visual rules:
+  - Buildings carry an identity accent; their state is shown by the ground ring and a text label.
+  - Payment arcs run treasury → provider:
+    - pending/approval: amber dashed
+    - simulated: grey dashed with a wireframe marker
+    - unknown: orange dashed
+    - failed: rose
+  - Only `confirmed` animates gold particles. Every arc has a text tag (state · amount), so color is never the only cue.
+  - Cyan packets travel provider → HQ while running and rest at HQ afterwards. An amber beacon shows over the treasury while approval is pending.
+- Replay is a separate clock: a cursor over stored events, 900 ms/step ÷ speed (0.5x/1x/2x). It has play/pause, reset, and a range scrub that also works with the keyboard. It is labeled with a REPLAY chip and never calls the API. Budget figures in the header come from the replayed view (pending/confirmed/simulated).
+- Performance and accessibility:
+  - `next/dynamic` loads the Canvas client-side only, and `dpr` is capped at 1.75.
+  - No shadows or postprocessing.
+  - Animation runs in `useFrame` on refs.
+  - `prefers-reduced-motion` stops pulses and particles and switches to `frameloop="demand"`.
+  - A WebGL check falls back to a message.
+  - The keyboard-accessible building list is always present and drives the same selection.
+- Bug found and worked around: the first drei `<Html>` portal rendered empty under React 19.2, so the ATLAS label was missing. Labels are now a DOM overlay; a `useFrame` projector writes `transform` to refs each frame without React state.
+- Verified:
+  - `pnpm check` exit 0 (web model tests 6: replay equals live delivery with duplicates/reordering; purity/clamping; approval beacon; confirmed vs simulated; failure without fake success; gap holds state).
+  - `pnpm test:e2e` passed, extended to cover the city:
+    - all four buildings `done` live
+    - treasury selection shows 2 simulated payments
+    - Replay → Reset gives `0 / n` with HQ idle
+    - keyboard End → `n / n` with HQ done, then Home
+    - 2x play reaches `n / n` with all buildings `done`
+    - no page errors
+  - Headless Chromium rendered WebGL. The screenshot was checked by eye.
+- Limitations: no camera focus animation on selection. Labels can overlap at extreme zoom or rotation. Replay steps evenly rather than using recorded timing. On mobile widths the city is a fixed-height panel.

@@ -5,6 +5,8 @@ import { expect, test } from '@playwright/test';
  * payments need approval, approve them, and see the report, labeled states and receipt rules.
  */
 test('mission → approvals → report → replayable event log', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
   const email = `e2e-${Date.now()}-${Math.floor(Math.random() * 1e6)}@agentverse.test`;
 
   await page.goto('/');
@@ -57,4 +59,37 @@ test('mission → approvals → report → replayable event log', async ({ page 
   expect(numbers).toEqual(numbers.map((_, index) => index + 1));
   await page.reload();
   await expect(feed.locator('.activity-event')).toHaveCount(numbers.length, { timeout: 15_000 });
+
+  // City: live state from the same reducer, then a read-only replay that reaches the same end.
+  await page.getByRole('link', { name: 'Open city' }).click();
+  await expect(page).toHaveURL(/\/city$/);
+  const buildings = page.getByRole('list', { name: 'Buildings' });
+  for (const plot of ['atlas', 'scout', 'echo', 'treasury']) {
+    await expect(buildings.locator(`[data-plot="${plot}"]`)).toHaveAttribute('data-state', 'done', { timeout: 15_000 });
+  }
+  await expect(page.locator('.city-canvas')).toHaveAttribute('data-webgl', /true|false/);
+  await page.getByRole('button', { name: 'Treasury' }).click();
+  await page.screenshot({ path: 'test-results/city-live.png', fullPage: true });
+  await expect(page.getByTestId('selection').locator('[data-state="simulated"]')).toHaveCount(2);
+
+  await page.getByRole('button', { name: 'Replay', exact: true }).click();
+  await expect(page.locator('[data-state="replay"]')).toBeVisible();
+  const position = page.getByTestId('replay-position');
+  await page.getByRole('button', { name: 'Reset' }).click();
+  await expect(position).toHaveText(`0 / ${numbers.length}`);
+  await expect(buildings.locator('[data-plot="atlas"]')).toHaveAttribute('data-state', 'idle');
+  // Scrub with the keyboard to the end, then back to the start.
+  await page.getByLabel('Replay position').press('End');
+  await expect(position).toHaveText(`${numbers.length} / ${numbers.length}`);
+  await expect(buildings.locator('[data-plot="atlas"]')).toHaveAttribute('data-state', 'done');
+  await page.getByLabel('Replay position').press('Home');
+  await expect(position).toHaveText(`0 / ${numbers.length}`);
+  await page.getByLabel('Speed').selectOption('2');
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(position).toHaveText(`${numbers.length} / ${numbers.length}`, { timeout: 30_000 });
+  for (const plot of ['atlas', 'scout', 'echo', 'treasury']) {
+    await expect(buildings.locator(`[data-plot="${plot}"]`)).toHaveAttribute('data-state', 'done');
+  }
+  await page.screenshot({ path: 'test-results/city-final.png', fullPage: true });
+  expect(pageErrors).toEqual([]);
 });
