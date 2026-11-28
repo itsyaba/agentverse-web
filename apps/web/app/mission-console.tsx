@@ -4,8 +4,20 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 're
 import {
   applyMissionEvent,
   initialMissionView,
+  paymentTotals,
+  taskByKey,
   type MissionEvent,
+  type MissionView,
 } from '@agentverse/contracts/replay';
+import { formatBaseUnits } from '@agentverse/contracts/money';
+
+/** Collapse detailed task states into the three states the route shows. */
+function stageState(view: MissionView, key: string): 'queued' | 'running' | 'completed' {
+  const status = taskByKey(view, key)?.status;
+  if (status === 'completed') return 'completed';
+  if (status === 'discovering' || status === 'awaiting_payment' || status === 'running' || status === 'validating') return 'running';
+  return 'queued';
+}
 
 const missionId = '00000000-0000-4000-8000-000000000001';
 const network = 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1' as const;
@@ -15,27 +27,45 @@ const baseEvent = {
   schemaVersion: 1 as const,
 };
 
+const fixtureAmount = { network, mint: 'fixture-credit', decimals: 2, baseUnits: '10' };
+
 const fixtureEvents: MissionEvent[] = [
   { ...baseEvent, id: '00000000-0000-4000-8000-000000000101', sequence: '1', type: 'mission.started', payload: { missionId } },
-  { ...baseEvent, id: '00000000-0000-4000-8000-000000000102', sequence: '2', type: 'task.started', payload: { taskId: 'research', agentId: 'scout' } },
-  { ...baseEvent, id: '00000000-0000-4000-8000-000000000103', sequence: '3', type: 'payment.simulated', payload: { fixtureId: 'fixture-research', amount: { network, mint: 'fixture-credit', decimals: 2, baseUnits: '10' } } },
-  { ...baseEvent, id: '00000000-0000-4000-8000-000000000104', sequence: '4', type: 'task.completed', payload: { taskId: 'research', agentId: 'scout' } },
-  { ...baseEvent, id: '00000000-0000-4000-8000-000000000105', sequence: '5', type: 'task.started', payload: { taskId: 'analysis', agentId: 'atlas' } },
-  { ...baseEvent, id: '00000000-0000-4000-8000-000000000106', sequence: '6', type: 'artifact.created', payload: { artifactId: 'fixture-outline', taskId: 'analysis', kind: 'outline' } },
-  { ...baseEvent, id: '00000000-0000-4000-8000-000000000107', sequence: '7', type: 'task.completed', payload: { taskId: 'analysis', agentId: 'atlas' } },
-  { ...baseEvent, id: '00000000-0000-4000-8000-000000000108', sequence: '8', type: 'task.started', payload: { taskId: 'audio', agentId: 'echo' } },
-  { ...baseEvent, id: '00000000-0000-4000-8000-000000000109', sequence: '9', type: 'task.completed', payload: { taskId: 'audio', agentId: 'echo' } },
-  { ...baseEvent, id: '00000000-0000-4000-8000-000000000110', sequence: '10', type: 'mission.completed', payload: { artifactIds: ['fixture-outline'] } },
+  { ...baseEvent, id: '00000000-0000-4000-8000-000000000102', sequence: '2', type: 'mission.plan_created', payload: { planner: 'template', tasks: [{ taskId: 'research', key: 'research', capability: 'research', dependsOn: [] }, { taskId: 'analysis', key: 'analysis', capability: 'analysis', dependsOn: ['research'] }, { taskId: 'audio', key: 'audio', capability: 'audio', dependsOn: ['analysis'] }] } },
+  { ...baseEvent, id: '00000000-0000-4000-8000-000000000103', sequence: '3', type: 'agent.discovered', payload: { taskId: 'research', agentId: 'scout', offerId: 'fixture-offer-research' } },
+  { ...baseEvent, id: '00000000-0000-4000-8000-000000000104', sequence: '4', type: 'payment.proposed', payload: { intentId: 'fixture-research', taskId: 'research', toAgentId: 'scout', protocol: 'fixture', amount: fixtureAmount } },
+  { ...baseEvent, id: '00000000-0000-4000-8000-000000000105', sequence: '5', type: 'payment.simulated', payload: { intentId: 'fixture-research', amount: fixtureAmount } },
+  { ...baseEvent, id: '00000000-0000-4000-8000-000000000106', sequence: '6', type: 'task.started', payload: { taskId: 'research', agentId: 'scout' } },
+  { ...baseEvent, id: '00000000-0000-4000-8000-000000000107', sequence: '7', type: 'task.completed', payload: { taskId: 'research', agentId: 'scout' } },
+  { ...baseEvent, id: '00000000-0000-4000-8000-000000000108', sequence: '8', type: 'task.started', payload: { taskId: 'analysis', agentId: 'atlas' } },
+  { ...baseEvent, id: '00000000-0000-4000-8000-000000000109', sequence: '9', type: 'artifact.created', payload: { artifactId: 'fixture-outline', taskId: 'analysis', kind: 'report', mode: 'fixture' } },
+  { ...baseEvent, id: '00000000-0000-4000-8000-000000000110', sequence: '10', type: 'task.completed', payload: { taskId: 'analysis', agentId: 'atlas' } },
+  { ...baseEvent, id: '00000000-0000-4000-8000-000000000111', sequence: '11', type: 'task.started', payload: { taskId: 'audio', agentId: 'echo' } },
+  { ...baseEvent, id: '00000000-0000-4000-8000-000000000112', sequence: '12', type: 'task.completed', payload: { taskId: 'audio', agentId: 'echo' } },
+  { ...baseEvent, id: '00000000-0000-4000-8000-000000000113', sequence: '13', type: 'mission.completed', payload: { artifactIds: ['fixture-outline'] } },
 ];
 
 const eventText: Record<MissionEvent['type'], string> = {
   'mission.started': 'Mission simulation started',
+  'mission.plan_created': 'Task plan created',
+  'agent.discovered': 'Provider discovered',
+  'task.assigned': 'Task assigned',
   'task.started': 'Agent began work',
   'task.completed': 'Task step completed',
+  'task.failed': 'Task failed',
   'payment.proposed': 'Purchase proposed',
+  'approval.requested': 'Approval requested',
+  'approval.decided': 'Approval decided',
   'payment.simulated': 'Service purchase simulated',
+  'payment.submitted': 'Payment submitted',
+  'payment.unknown': 'Payment status unknown',
+  'payment.confirmed': 'Payment confirmed on chain',
+  'payment.rejected': 'Payment rejected',
+  'payment.failed': 'Payment failed',
   'artifact.created': 'Outline preview created',
   'mission.completed': 'Simulation complete',
+  'mission.failed': 'Mission failed',
+  'mission.cancelled': 'Mission cancelled',
 };
 
 type IconName = 'orbit' | 'grid' | 'agents' | 'receipt' | 'settings' | 'arrow' | 'play' | 'pause' | 'reset' | 'chevron' | 'check' | 'info';
@@ -106,9 +136,9 @@ export function MissionConsole() {
 
   const stages = [
     { label: 'Mission plan', subtitle: 'Define scope and spending limit', service: 'ATLAS', state: started ? 'completed' : 'queued' },
-    { label: 'Market research', subtitle: 'Discover and brief a research agent', service: 'SCOUT', state: view.taskStatus.research ?? 'queued' },
-    { label: 'Synthesis', subtitle: 'Turn evidence into a clear report', service: 'ATLAS', state: view.taskStatus.analysis ?? 'queued' },
-    { label: 'Audio briefing', subtitle: 'Narrate the approved summary', service: 'ECHO', state: view.taskStatus.audio ?? 'queued' },
+    { label: 'Market research', subtitle: 'Discover and brief a research agent', service: 'SCOUT', state: stageState(view, 'research') },
+    { label: 'Synthesis', subtitle: 'Turn evidence into a clear report', service: 'ATLAS', state: stageState(view, 'analysis') },
+    { label: 'Audio briefing', subtitle: 'Narrate the approved summary', service: 'ECHO', state: stageState(view, 'audio') },
   ] as const;
 
   return (
@@ -166,8 +196,8 @@ export function MissionConsole() {
                 </section>
 
                 <div className="detail-grid">
-                  <section className="panel detail-panel" aria-labelledby="output-title"><div className="panel__heading"><div><h2 id="output-title">Output</h2><p>Artifacts and evidence</p></div><span className="detail-icon detail-icon--cyan"><Icon name="grid" size={16} /></span></div>{view.artifactIds.length ? <div className="artifact"><strong>Outline preview</strong><p>Fixture only. Connect Firecrawl to produce a source-linked report. No research claims are generated in this preview.</p><span>SIMULATED ARTIFACT</span></div> : <div className="empty-state"><span className="empty-state__line" /><p>Run the mission to see the output state.</p></div>}</section>
-                  <section className="panel detail-panel" aria-labelledby="payment-title"><div className="panel__heading"><div><h2 id="payment-title">Spending</h2><p>Service purchase state</p></div><span className="detail-icon detail-icon--amber"><Icon name="receipt" size={16} /></span></div><div className="spend-row"><span>Budget cap</span><strong>{budgetAmount.toFixed(2)} <small>fixture credits</small></strong></div><div className="spend-row"><span>Confirmed on chain</span><strong>0.00</strong></div><div className="spend-row"><span>Simulated in preview</span><strong className="amber">{view.simulatedPayments.length ? '0.10' : '0.00'}</strong></div><p className="payment-note">No wallet, settlement or receipt is attached to fixture events.</p></section>
+                  <section className="panel detail-panel" aria-labelledby="output-title"><div className="panel__heading"><div><h2 id="output-title">Output</h2><p>Artifacts and evidence</p></div><span className="detail-icon detail-icon--cyan"><Icon name="grid" size={16} /></span></div>{view.artifacts.length ? <div className="artifact"><strong>Outline preview</strong><p>Fixture only. Connect Firecrawl to produce a source-linked report. No research claims are generated in this preview.</p><span>SIMULATED ARTIFACT</span></div> : <div className="empty-state"><span className="empty-state__line" /><p>Run the mission to see the output state.</p></div>}</section>
+                  <section className="panel detail-panel" aria-labelledby="payment-title"><div className="panel__heading"><div><h2 id="payment-title">Spending</h2><p>Service purchase state</p></div><span className="detail-icon detail-icon--amber"><Icon name="receipt" size={16} /></span></div><div className="spend-row"><span>Budget cap</span><strong>{budgetAmount.toFixed(2)} <small>fixture credits</small></strong></div><div className="spend-row"><span>Confirmed on chain</span><strong>0.00</strong></div><div className="spend-row"><span>Simulated in preview</span><strong className="amber">{formatBaseUnits(paymentTotals(view).simulated, fixtureAmount.decimals)}</strong></div><p className="payment-note">No wallet, settlement or receipt is attached to fixture events.</p></section>
                 </div>
               </div>
 

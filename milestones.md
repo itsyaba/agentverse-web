@@ -41,15 +41,15 @@ Legend: `[x]` done and verified · `[ ]` open · **Blocked:** needs something fr
 
 **Exit:** an authenticated founder creates a company and mission, starts it, and reads its ordered events. A second user cannot see any of it.
 
-## M4 — Worker, ATLAS and fixture providers (Nov 29–30)
+## M4 — Worker, ATLAS and fixture providers (Nov 28) — ✅ done
 
-- [ ] Durable worker process (`pnpm dev:worker`) with leased job claims, bounded retries and safe restart.
-- [ ] ATLAS executor: dependency-ready tasks, runtime registry discovery, deterministic provider ranking, result validation, artifact and event persistence.
-- [ ] SCOUT (`POST /v1/research`) and ECHO (`POST /v1/audio`) as separate HTTP services with health endpoints, internal auth and durable idempotent purchases.
-- [ ] Fixture adapters for research, analysis, audio and payment, all visibly labeled as simulated.
-- [ ] `pnpm dev` starts web, API, worker and providers together.
+- [x] Durable worker process (`pnpm dev:worker`) with leased job claims (`FOR UPDATE SKIP LOCKED`), a lease heartbeat, bounded backoff retries and recovery of jobs whose lease expired.
+- [x] ATLAS executor: template plan, dependency-ready tasks, runtime registry discovery with allowlist + health/identity check, deterministic ranking within the remaining budget, atomic reservation, result validation, artifact and event persistence.
+- [x] SCOUT (`POST /v1/research`) and ECHO (`POST /v1/audio`) as separate HTTP services with `/health`, internal bearer auth, 402 until a matching simulated payment exists, and durable idempotent purchases keyed by the payment intent ID.
+- [x] Fixture adapters for research, analysis (report + narration script), audio and payment, all labeled as simulated (`example.com` sources, `audio: null`, `simulated` payments without receipts).
+- [x] `pnpm dev` starts web, API, worker and both providers together.
 
-**Exit:** a fixture mission runs end to end through real HTTP services, survives a worker restart without duplicate work, and every step is a persisted event.
+**Exit (met):** a fixture mission runs end to end through real HTTP services (API → worker → SCOUT/ECHO as separate processes), survives a worker crash without duplicate payment, and every step is a persisted, contiguous event.
 
 ## M5 — Live AI, research and audio (Nov 30) — **Blocked:** API keys
 

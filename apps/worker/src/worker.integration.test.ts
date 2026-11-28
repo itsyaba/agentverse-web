@@ -1,0 +1,236 @@
+import { randomUUID } from 'node:crypto';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  applyMissionEvent, initialMissionView, missionEventSchema, paymentTotals, taskByKey,
+} from '@agentverse/contracts';
+import { createPool, type Pool } from '@agentverse/db';
+import { createEchoApp } from '@agentverse/provider-echo';
+import { createScoutApp } from '@agentverse/provider-scout';
+import { loadWorkerConfig } from './config.js';
+import { runMission, type ExecutorContext } from './executor.js';
+import { runOnce } from './worker.js';
+
+/**
+ * Runs the worker against real Postgres and real SCOUT/ECHO HTTP servers in
+ * fixture mode. Run with `pnpm test:db`; skipped without DATABASE_URL.
+ */
+const databaseUrl = process.env.DATABASE_URL;
+const NETWORK = 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1';
+const MINT = '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU';
+const TOKEN = `test-internal-token-${randomUUID()}`;
+// Cheaper than the seeded offers, so ranking picks these test providers deterministically.
+const RESEARCH_PRICE = 50000;
+const AUDIO_PRICE = 60000;
+
+describe.skipIf(!databaseUrl)('worker (Postgres + provider HTTP integration)', () => {
+  let pool: Pool;
+  let ctx: ExecutorContext;
+  const servers: Server[] = [];
+  const slugs = { scout: `scout-${randomUUID().slice(0, 8)}`, echo: `echo-${randomUUID().slice(0, 8)}` };
+
+  async function listen(app: ReturnType<typeof createScoutApp>): Promise<string> {
+    const server = app.listen(0, '127.0.0.1');
+    servers.push(server);
+    await new Promise<void>((resolve) => server.once('listening', () => resolve()));
+    return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  }
+
+  async function registerProvider(slug: string, url: string, capability: string, path: string, price: number) {
+    await pool.query(
+      `with a as (
+         insert into public.agents (slug, name, role, capabilities, provider_url, active)
+         values ($1, $1, 'test provider', $2::jsonb, $3, true) returning id)
+       insert into public.service_offers (agent_id, capability, price_base_units, mint, decimals, network, endpoint_path, enabled)
+       select id, $4, $5, $6, 6, $7, $8, true from a`,
+      [slug, JSON.stringify([capability]), url, capability, price, MINT, NETWORK, path]);
+  }
+
+  beforeAll(async () => {
+    pool = createPool(databaseUrl!, 10);
+    const scoutUrl = await listen(createScoutApp({ pool, internalToken: TOKEN, mode: 'fixture', providerId: slugs.scout }));
+    const echoUrl = await listen(createEchoApp({ pool, internalToken: TOKEN, mode: 'fixture', providerId: slugs.echo }));
+    await registerProvider(slugs.scout, scoutUrl, 'research', '/v1/research', RESEARCH_PRICE);
+    await registerProvider(slugs.echo, echoUrl, 'audio', '/v1/audio', AUDIO_PRICE);
+    const config = loadWorkerConfig({
+      DATABASE_URL: databaseUrl, INTERNAL_SERVICE_TOKEN: TOKEN, WORKER_ID: 'test-worker',
+      PROVIDER_ALLOWLIST: `${scoutUrl},${echoUrl}`,
+    });
+    ctx = { pool, config: { ...config, approvalPollMs: 0 } };
+  });
+
+  afterAll(async () => {
+    await Promise.all(servers.map((server) => new Promise((resolve) => server.close(resolve))));
+    // Leave test providers inactive so they never compete in later runs.
+    await pool.query('update public.agents set active = false where slug = any($1)', [[slugs.scout, slugs.echo]]);
+    await pool.end();
+  });
+
+  async function startMission(options: { cap: number; autoLimit: number }): Promise<{ missionId: string; ownerId: string }> {
+    const ownerId = randomUUID();
+    await pool.query(
+      `insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at)
+       values ($1, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', $2, '{}'::jsonb, now(), now())`,
+      [ownerId, `worker-${ownerId}@agentverse.test`]);
+    const company = await pool.query<{ id: string }>(
+      `with c as (insert into public.companies (owner_id, name) values ($1, 'Worker Test Co') returning id)
+       insert into public.company_members (company_id, user_id, role) select id, $1, 'owner' from c returning company_id as id`, [ownerId]);
+    const mission = await pool.query<{ id: string }>(
+      `insert into public.missions (company_id, created_by, objective, status, max_budget_base_units, mint, decimals, network,
+         max_auto_payment_base_units, mode, started_at, deadline_at)
+       values ($1, $2, 'Research coffee delivery in Addis Ababa and brief me', 'planning', $3, $4, 6, $5, $6, 'fixture', now(), now() + interval '30 minutes')
+       returning id`, [company.rows[0]!.id, ownerId, options.cap, MINT, NETWORK, options.autoLimit]);
+    const missionId = mission.rows[0]!.id;
+    // Same effect as POST /v1/missions/:id/start.
+    await pool.query(`insert into public.jobs (mission_id, kind, idempotency_key) values ($1, 'run_mission', $2)`, [missionId, `run_mission:${missionId}`]);
+    await pool.query(`select public.append_mission_event($1, 'mission.started', $2)`, [missionId, JSON.stringify({ missionId })]);
+    return { missionId, ownerId };
+  }
+
+  async function drive(missionId: string, context = ctx): Promise<string> {
+    for (let i = 0; i < 30; i += 1) {
+      const worked = await runOnce(context, { missionId });
+      const { rows } = await pool.query<{ status: string }>('select status from public.missions where id = $1', [missionId]);
+      const status = rows[0]!.status;
+      // A paused job stays claimable (approvalPollMs 0), so stop as soon as the founder is needed.
+      if (status === 'awaiting_approval') return status;
+      if (['completed', 'failed', 'cancelled'].includes(status) && !worked) return status;
+      if (!worked) {
+        // A requeued retry may have a short backoff.
+        await pool.query(`update public.jobs set available_at = now() where mission_id = $1 and status = 'queued'`, [missionId]);
+      }
+    }
+    throw new Error('mission did not settle');
+  }
+
+  async function events(missionId: string) {
+    const { rows } = await pool.query<{ id: string; sequence: string; type: string; payload: unknown; created_at: Date }>(
+      'select id, sequence::text, type, payload, created_at from public.mission_events where mission_id = $1 order by mission_events.sequence', [missionId]);
+    // Every persisted event must satisfy the shared contract.
+    return rows.map((row) => missionEventSchema.parse({
+      id: row.id, missionId, sequence: row.sequence, type: row.type, payload: row.payload,
+      occurredAt: row.created_at.toISOString(), schemaVersion: 1,
+    }));
+  }
+
+  async function budget(missionId: string) {
+    const { rows } = await pool.query<{ reserved: string; spent: string; failure_code: string | null }>(
+      'select reserved_base_units::text as reserved, spent_base_units::text as spent, failure_code from public.missions where id = $1', [missionId]);
+    return rows[0]!;
+  }
+
+  it('runs the fixture golden path: plan, discover, pay (simulated), research, report, audio, complete', async () => {
+    const { missionId } = await startMission({ cap: 5_000_000, autoLimit: 500_000 });
+    expect(await drive(missionId)).toBe('completed');
+
+    expect(await budget(missionId)).toMatchObject({ reserved: '0', spent: String(RESEARCH_PRICE + AUDIO_PRICE) });
+    const intents = await pool.query<{ status: string; protocol: string; slug: string }>(
+      `select i.status, i.protocol, a.slug from public.payment_intents i join public.agents a on a.id = i.agent_id
+       where i.mission_id = $1 order by i.created_at`, [missionId]);
+    expect(intents.rows).toEqual([
+      { status: 'simulated', protocol: 'fixture', slug: slugs.scout },
+      { status: 'simulated', protocol: 'fixture', slug: slugs.echo },
+    ]);
+    const receipts = await pool.query('select 1 from public.payment_receipts where mission_id = $1', [missionId]);
+    expect(receipts.rowCount).toBe(0);
+
+    const artifacts = await pool.query<{ kind: string; mode: string; content: { audio?: unknown } }>(
+      'select kind, mode, content from public.artifacts where mission_id = $1 order by created_at', [missionId]);
+    expect(artifacts.rows.map((row) => row.kind)).toEqual(['research', 'report', 'narration_script', 'audio']);
+    expect(artifacts.rows.every((row) => row.mode === 'fixture')).toBe(true);
+    expect(artifacts.rows[3]!.content.audio).toBeNull();
+
+    const log = await events(missionId);
+    expect(log.map((event) => event.sequence)).toEqual(log.map((_, i) => String(i + 1)));
+    const view = log.reduce(applyMissionEvent, initialMissionView);
+    expect(view.status).toBe('completed');
+    expect(view.sequenceGap).toBe(false);
+    expect(['research', 'analysis', 'audio'].map((key) => taskByKey(view, key)?.status)).toEqual(['completed', 'completed', 'completed']);
+    expect(paymentTotals(view)).toEqual({ confirmed: 0n, simulated: BigInt(RESEARCH_PRICE + AUDIO_PRICE), pending: 0n });
+  });
+
+  it('retries a lost provider response with the same purchase key and never pays twice', async () => {
+    const { missionId } = await startMission({ cap: 5_000_000, autoLimit: 500_000 });
+    let dropped = false;
+    let replayed = false;
+    const flakyFetch: typeof fetch = async (input, init) => {
+      const response = await fetch(input, init);
+      const url = String(input);
+      if (url.endsWith('/v1/research') && !dropped) {
+        dropped = true; // The provider fulfilled the purchase, but the response is "lost".
+        throw new TypeError('socket hang up');
+      }
+      if (url.endsWith('/v1/research') && response.headers.get('purchase-replayed') === 'true') replayed = true;
+      return response;
+    };
+    expect(await drive(missionId, { ...ctx, fetchImpl: flakyFetch })).toBe('completed');
+    expect(dropped && replayed).toBe(true);
+    const intents = await pool.query('select 1 from public.payment_intents where mission_id = $1', [missionId]);
+    expect(intents.rowCount).toBe(2);
+    const purchases = await pool.query<{ status: string }>(
+      `select p.status from public.provider_purchases p join public.payment_intents i on i.id::text = p.purchase_key
+       where i.mission_id = $1`, [missionId]);
+    expect(purchases.rows.map((row) => row.status)).toEqual(['fulfilled', 'fulfilled']);
+    expect(await budget(missionId)).toMatchObject({ spent: String(RESEARCH_PRICE + AUDIO_PRICE) });
+  });
+
+  it('recovers after a worker crashes mid-mission: the expired lease is reclaimed and nothing is paid twice', async () => {
+    const { missionId } = await startMission({ cap: 5_000_000, autoLimit: 500_000 });
+    // Worker A dies right after its first paid provider call returns.
+    let crashed = false;
+    const crashingFetch: typeof fetch = async (input, init) => {
+      const response = await fetch(input, init);
+      if (String(input).endsWith('/v1/research') && !crashed) {
+        crashed = true;
+        throw new Error('simulated process crash');
+      }
+      return response;
+    };
+    const claimed = await pool.query<{ id: string }>('select id from public.claim_job($1, 60, $2)', ['worker-a', missionId]);
+    await expect(runMission({ ...ctx, fetchImpl: crashingFetch }, missionId)).rejects.toThrow();
+    // The job is still leased to the dead worker; once the lease lapses, worker B takes over.
+    expect(await runOnce(ctx, { missionId })).toBe(false);
+    await pool.query(`update public.jobs set lease_until = now() - interval '1 second' where id = $1`, [claimed.rows[0]!.id]);
+    expect(await drive(missionId)).toBe('completed');
+    const intents = await pool.query('select 1 from public.payment_intents where mission_id = $1', [missionId]);
+    expect(intents.rowCount).toBe(2);
+    expect(await budget(missionId)).toMatchObject({ reserved: '0', spent: String(RESEARCH_PRICE + AUDIO_PRICE) });
+    const research = await pool.query<{ attempt: number }>(`select attempt from public.tasks where mission_id = $1 and plan_key = 'research'`, [missionId]);
+    expect(research.rows[0]!.attempt).toBe(2);
+  });
+
+  it('pauses for founder approval above the auto limit and resumes after approval', async () => {
+    const { missionId, ownerId } = await startMission({ cap: 5_000_000, autoLimit: 0 });
+    for (const expectedPaid of [0, RESEARCH_PRICE]) {
+      expect(await drive(missionId)).toBe('awaiting_approval');
+      expect(await budget(missionId)).toMatchObject({ spent: String(expectedPaid) });
+      const approval = await pool.query<{ id: string }>(`select id from public.approvals where mission_id = $1 and status = 'pending'`, [missionId]);
+      await pool.query('select public.decide_approval($1, $2, true)', [approval.rows[0]!.id, ownerId]);
+    }
+    expect(await drive(missionId)).toBe('completed');
+    expect(await budget(missionId)).toMatchObject({ reserved: '0', spent: String(RESEARCH_PRICE + AUDIO_PRICE) });
+  });
+
+  it('fails the mission without spending when the founder rejects the purchase', async () => {
+    const { missionId, ownerId } = await startMission({ cap: 5_000_000, autoLimit: 0 });
+    expect(await drive(missionId)).toBe('awaiting_approval');
+    const approval = await pool.query<{ id: string }>(`select id from public.approvals where mission_id = $1 and status = 'pending'`, [missionId]);
+    await pool.query('select public.decide_approval($1, $2, false)', [approval.rows[0]!.id, ownerId]);
+    expect(await drive(missionId)).toBe('failed');
+    expect(await budget(missionId)).toMatchObject({ reserved: '0', spent: '0', failure_code: 'TASK_FAILED' });
+    const research = await pool.query<{ error_code: string }>(
+      `select error_code from public.tasks where mission_id = $1 and plan_key = 'research'`, [missionId]);
+    expect(research.rows[0]!.error_code).toBe('PAYMENT_NOT_AUTHORIZED');
+  });
+
+  it('finds no eligible provider when the budget cannot cover any offer', async () => {
+    const { missionId } = await startMission({ cap: RESEARCH_PRICE - 1, autoLimit: 0 });
+    expect(await drive(missionId)).toBe('failed');
+    const intents = await pool.query('select 1 from public.payment_intents where mission_id = $1', [missionId]);
+    expect(intents.rowCount).toBe(0);
+    const research = await pool.query<{ error_code: string }>(
+      `select error_code from public.tasks where mission_id = $1 and plan_key = 'research'`, [missionId]);
+    expect(research.rows[0]!.error_code).toBe('NO_ELIGIBLE_PROVIDER');
+  });
+});

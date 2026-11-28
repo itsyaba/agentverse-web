@@ -240,6 +240,62 @@ importers:
         specifier: 4.1.11
         version: 4.1.11(@types/node@24.19.2)(vite@8.4.0(@types/node@24.19.2)(esbuild@0.28.2)(tsx@4.23.12))
 
+  apps/provider-echo:
+    dependencies:
+      '@agentverse/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@agentverse/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@agentverse/provider-kit':
+        specifier: workspace:*
+        version: link:../../packages/provider-kit
+      zod:
+        specifier: 4.4.3
+        version: 4.4.3
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.2
+        version: 24.19.2
+      tsx:
+        specifier: 4.23.12
+        version: 4.23.12
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: 4.1.11
+        version: 4.1.11(@types/node@24.19.2)(vite@8.4.0(@types/node@24.19.2)(esbuild@0.28.2)(tsx@4.23.12))
+
+  apps/provider-scout:
+    dependencies:
+      '@agentverse/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@agentverse/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@agentverse/provider-kit':
+        specifier: workspace:*
+        version: link:../../packages/provider-kit
+      zod:
+        specifier: 4.4.3
+        version: 4.4.3
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.2
+        version: 24.19.2
+      tsx:
+        specifier: 4.23.12
+        version: 4.23.12
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: 4.1.11
+        version: 4.1.11(@types/node@24.19.2)(vite@8.4.0(@types/node@24.19.2)(esbuild@0.28.2)(tsx@4.23.12))
+
   apps/web:
     dependencies:
       '@agentverse/contracts':
@@ -267,6 +323,40 @@ importers:
       typescript:
         specifier: 5.9.3
         version: 5.9.3
+
+  apps/worker:
+    dependencies:
+      '@agentverse/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@agentverse/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@agentverse/orchestration':
+        specifier: workspace:*
+        version: link:../../packages/orchestration
+      zod:
+        specifier: 4.4.3
+        version: 4.4.3
+    devDependencies:
+      '@agentverse/provider-echo':
+        specifier: workspace:*
+        version: link:../provider-echo
+      '@agentverse/provider-scout':
+        specifier: workspace:*
+        version: link:../provider-scout
+      '@types/node':
+        specifier: 24.19.2
+        version: 24.19.2
+      tsx:
+        specifier: 4.23.12
+        version: 4.23.12
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: 4.1.11
+        version: 4.1.11(@types/node@24.19.2)(vite@8.4.0(@types/node@24.19.2)(esbuild@0.28.2)(tsx@4.23.12))
 
   packages/contracts:
     dependencies:
@@ -325,6 +415,37 @@ importers:
         specifier: 4.4.3
         version: 4.4.3
     devDependencies:
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: 4.1.11
+        version: 4.1.11(@types/node@24.19.2)(vite@8.4.0(@types/node@24.19.2)(esbuild@0.28.2)(tsx@4.23.12))
+
+  packages/provider-kit:
+    dependencies:
+      '@agentverse/db':
+        specifier: workspace:*
+        version: link:../db
+      express:
+        specifier: 5.2.1
+        version: 5.2.1(supports-color@7.2.0)
+      zod:
+        specifier: 4.4.3
+        version: 4.4.3
+    devDependencies:
+      '@types/express':
+        specifier: 5.0.6
+        version: 5.0.6
+      '@types/node':
+        specifier: 24.19.2
+        version: 24.19.2
+      '@types/supertest':
+        specifier: 7.2.1
+        version: 7.2.1
+      supertest:
+        specifier: 7.3.2
+        version: 7.3.2(supports-color@7.2.0)
       typescript:
         specifier: 5.9.3
         version: 5.9.3

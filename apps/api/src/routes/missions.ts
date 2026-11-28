@@ -218,7 +218,7 @@ export function missionsRouter(pool: Pool, config: AppConfig): Router {
     const query = eventsQuerySchema.parse(request.query);
     const { rows } = await pool.query<{ id: string; sequence: string; type: string; payload: Record<string, unknown>; schema_version: number; created_at: Date }>(
       `select id, sequence::text, type, payload, schema_version, created_at from public.mission_events
-       where mission_id = $1 and sequence > $2::bigint order by sequence limit $3`,
+       where mission_id = $1 and sequence > $2::bigint order by mission_events.sequence limit $3`,
       [missionId, query.after, query.limit],
     );
     const events = rows.map((row) => ({

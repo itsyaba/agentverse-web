@@ -1,4 +1,6 @@
 import { capabilitySchema, moneySchema, parseMissionPlan, type TaskPlan } from '@agentverse/contracts';
+export { readyTasks, type PlannedTask } from './ready.js';
+export { buildFixtureReport } from './fixture-report.js';
 import { z } from 'zod';
 
 export const registryOfferSchema = z.object({
@@ -6,7 +8,8 @@ export const registryOfferSchema = z.object({
   agentId: z.string().min(1),
   capability: capabilitySchema,
   endpoint: z.url(),
-  recipient: z.string().min(32).max(64),
+  /** Null for fixture-only offers; live payments refuse an offer without a recipient. */
+  recipient: z.string().min(32).max(64).nullable(),
   price: moneySchema,
   enabled: z.boolean(),
   health: z.enum(['healthy', 'degraded', 'unknown']),

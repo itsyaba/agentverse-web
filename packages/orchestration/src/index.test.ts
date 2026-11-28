@@ -34,3 +34,29 @@ describe('provider ranking', () => {
     expect(rankOffers({ offers: [offer('a', '100000')], capability: 'research', asset, maxPriceBaseUnits: '99999' })).toEqual([]);
   });
 });
+
+describe('ready tasks', () => {
+  it('releases a task only after every dependency completes', async () => {
+    const { readyTasks } = await import('./index.js');
+    const tasks = [
+      { id: 'r', status: 'completed', dependsOn: [] },
+      { id: 'a', status: 'waiting_dependencies', dependsOn: ['r'] },
+      { id: 'b', status: 'waiting_dependencies', dependsOn: ['r', 'a'] },
+      { id: 'x', status: 'running', dependsOn: [] },
+    ];
+    expect(readyTasks(tasks).map((task) => task.id)).toEqual(['a']);
+  });
+});
+
+describe('fixture report', () => {
+  it('cites only returned sources and labels itself as fixture', async () => {
+    const { buildFixtureReport } = await import('./index.js');
+    const report = buildFixtureReport('Coffee delivery in Addis Ababa', {
+      mode: 'fixture', summary: 's', limitations: [],
+      sources: [{ id: 'S1', url: 'https://example.com/a', title: 'A', excerpt: 'e', retrievedAt: '2026-11-28T00:00:00.000Z' }],
+    });
+    expect(report.mode).toBe('fixture');
+    expect(report.opportunities[0]?.sourceIds).toEqual(['S1']);
+    expect(report.limitations[0]).toMatch(/Fixture mode/);
+  });
+});

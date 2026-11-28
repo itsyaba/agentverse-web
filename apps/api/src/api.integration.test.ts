@@ -127,6 +127,14 @@ describe.skipIf(!configured)('API (local Supabase integration)', () => {
     expect(events.body.events[0]).toMatchObject({ sequence: '1', type: 'mission.started', schemaVersion: 1 });
     const none = await get(`/v1/missions/${mission.id}/events?after=1`, alice);
     expect(none.body.events).toHaveLength(0);
+
+    // Past nine events, ordering must stay numeric (10 after 9, not after 1).
+    for (let i = 0; i < 11; i += 1) {
+      await pool.query(`select public.append_mission_event($1, 'mission.started', $2)`, [mission.id, JSON.stringify({ missionId: mission.id })]);
+    }
+    const many = await get(`/v1/missions/${mission.id}/events?after=0`, alice);
+    expect(many.body.events.map((event: { sequence: string }) => event.sequence)).toEqual(
+      Array.from({ length: 12 }, (_, i) => String(i + 1)));
   });
 
   it('cancels a mission, stops queued work and refuses a second cancel', async () => {

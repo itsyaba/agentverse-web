@@ -3,13 +3,22 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts", "./replay": "./src/replay.ts" },
+  "exports": {
+    ".": "./src/index.ts",
+    "./replay": "./src/replay.ts",
+    "./money": "./src/money.ts"
+  },
   "scripts": {
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build": "tsc --noEmit"
   },
-  "dependencies": { "zod": "4.4.3" },
-  "devDependencies": { "typescript": "5.9.3", "vitest": "4.1.11" }
+  "dependencies": {
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vitest": "4.1.11"
+  }
 }

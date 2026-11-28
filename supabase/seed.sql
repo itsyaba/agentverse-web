@@ -5,6 +5,8 @@
 
 insert into public.agents (id, slug, name, role, capabilities, provider_url, wallet_address, active)
 values
+  ('a0000000-0000-4000-8000-000000000000', 'atlas', 'ATLAS', 'Mission manager (internal)',
+   '["analysis"]'::jsonb, 'internal://atlas', null, true),
   ('a0000000-0000-4000-8000-000000000001', 'scout', 'SCOUT', 'Research provider',
    '["research"]'::jsonb, 'http://localhost:4021', null, true),
   ('a0000000-0000-4000-8000-000000000002', 'echo', 'ECHO', 'Audio provider',

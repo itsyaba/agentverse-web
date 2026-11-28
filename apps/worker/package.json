@@ -1,0 +1,28 @@
+{
+  "name": "@agentverse/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
+    "start": "tsx --env-file-if-exists=../../.env src/main.ts",
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@agentverse/contracts": "workspace:*",
+    "@agentverse/db": "workspace:*",
+    "@agentverse/orchestration": "workspace:*",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@agentverse/provider-echo": "workspace:*",
+    "@agentverse/provider-scout": "workspace:*",
+    "@types/node": "24.19.2",
+    "tsx": "4.23.12",
+    "typescript": "5.9.3",
+    "vitest": "4.1.11"
+  }
+}

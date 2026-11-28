@@ -13,9 +13,11 @@
     "typescript-eslint": "8.66.0"
   },
   "scripts": {
-    "dev": "pnpm --parallel --filter @agentverse/api --filter @agentverse/web dev",
+    "dev": "pnpm --parallel --filter @agentverse/api --filter @agentverse/web --filter @agentverse/worker --filter @agentverse/provider-scout --filter @agentverse/provider-echo dev",
     "dev:web": "pnpm --filter @agentverse/web dev",
     "dev:api": "pnpm --filter @agentverse/api dev",
+    "dev:worker": "pnpm --filter @agentverse/worker dev",
+    "dev:providers": "pnpm --parallel --filter @agentverse/provider-scout --filter @agentverse/provider-echo dev",
     "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
@@ -26,6 +28,6 @@
     "db:status": "supabase status",
     "db:reset": "supabase db reset",
     "db:migrate": "supabase migration up",
-    "test:db": "scripts/with-local-supabase.sh pnpm --filter @agentverse/db --filter @agentverse/api test"
+    "test:db": "scripts/with-local-supabase.sh pnpm --filter @agentverse/db --filter @agentverse/api --filter @agentverse/worker test"
   }
 }
