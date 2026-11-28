@@ -1,30 +1,21 @@
-import express from 'express';
+import { createPool } from '@agentverse/db';
+import { createApp } from './app.js';
+import { createSupabaseTokenVerifier } from './auth.js';
 import { loadConfig } from './config.js';
 
 const config = loadConfig();
-const app = express();
-app.disable('x-powered-by');
-app.use(express.json({ limit: '64kb' }));
+const pool = config.DATABASE_URL ? createPool(config.DATABASE_URL) : undefined;
+const verifyToken = config.SUPABASE_URL ? createSupabaseTokenVerifier(config.SUPABASE_URL) : undefined;
+const app = createApp({ config, pool, verifyToken });
 
-app.get('/health', (_request, response) => {
-  response.json({ status: 'ok' });
-});
-
-app.get('/ready', (_request, response) => {
-  response.status(503).json({
-    status: 'not-ready',
-    mode: config.APP_MODE,
-    paymentMode: config.PAYMENT_MODE,
-    network: config.SOLANA_NETWORK,
-    integrations: {
-      database: 'not-configured',
-      research: 'not-configured',
-      audio: 'not-configured',
-      payment: config.PAYMENT_MODE === 'fixture' ? 'simulated-only' : 'not-verified',
-    },
-  });
-});
-
-app.listen(config.APP_PORT, () => {
+const server = app.listen(config.APP_PORT, () => {
   process.stdout.write(`AgentVerse API listening on :${config.APP_PORT} (${config.APP_MODE})\n`);
 });
+
+function shutdown() {
+  server.close(() => {
+    void pool?.end().finally(() => process.exit(0));
+  });
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);

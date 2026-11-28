@@ -31,13 +31,13 @@ Legend: `[x]` done and verified · `[ ]` open · **Blocked:** needs something fr
 
 **Exit:** migrations apply cleanly from zero, and the isolation and budget tests pass against a real Postgres.
 
-## M3 — Authenticated mission API (Nov 29)
+## M3 — Authenticated mission API (Nov 28) — ✅ done
 
-- [ ] Supabase JWT auth middleware, JSON error envelope `{ code, message, requestId }`, request IDs, body limits, CORS and rate limiting.
-- [ ] Idempotency-key handling on POST routes.
-- [ ] Routes: `POST /v1/companies`, `GET /v1/companies/:id`, `GET /v1/agents`, `POST /v1/missions`, `POST /v1/missions/:id/start`, `GET /v1/missions/:id`, `GET /v1/missions/:id/events`, `GET /v1/missions/:id/payments`, `POST /v1/missions/:id/cancel`.
-- [ ] Mission start persists a validated plan, tasks, a job and `mission.started`/`mission.plan_created` events in one transaction.
-- [ ] API integration tests, including access by a foreign user.
+- [x] Supabase JWT auth middleware, JSON error envelope `{ code, message, requestId }`, request IDs, body limits, CORS and rate limiting.
+- [x] Idempotency-key handling on POST routes.
+- [x] Routes (plus `GET /v1/companies`, `GET /v1/missions?companyId=`, `GET /v1/approvals`, `POST /v1/approvals/:id/approve|reject`): `POST /v1/companies`, `GET /v1/companies/:id`, `GET /v1/agents`, `POST /v1/missions`, `POST /v1/missions/:id/start`, `GET /v1/missions/:id`, `GET /v1/missions/:id/events`, `GET /v1/missions/:id/payments`, `POST /v1/missions/:id/cancel`.
+- [x] Mission start moves draft → planning, sets the deadline, queues one `run_mission` job and appends `mission.started` in one transaction. Planning itself (tasks, `mission.plan_created`) runs in the worker (M4), so model calls never happen inside an HTTP request.
+- [x] API integration tests, including access by a foreign user.
 
 **Exit:** an authenticated founder creates a company and mission, starts it, and reads its ordered events. A second user cannot see any of it.
 

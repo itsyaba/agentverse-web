@@ -19,12 +19,12 @@ Database (needs Docker):
 ```bash
 pnpm db:start     # local Supabase: API :54321, Postgres :54322, Studio :54323
 pnpm db:reset     # re-apply migrations and supabase/seed.sql from zero (destroys local data)
-pnpm test:db      # Postgres integration tests (tenant isolation, budget, approvals, jobs)
+pnpm test:db      # Postgres + API integration tests against the local stack (real Auth tokens)
 ```
 
 Individual checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`. Single apps: `pnpm dev:web`, `pnpm dev:api`.
 
-The preview currently runs entirely in the browser and does not call the API. `GET /health` reports process liveness; `GET /ready` returns 503 until required integrations work.
+For the API, copy `.env.example` to `.env`; its `DATABASE_URL` and `SUPABASE_URL` point at the local stack. API routes live under `/v1` and need a Supabase access token; POST routes need an `Idempotency-Key` header. The web preview still runs entirely in the browser and does not call the API yet (M7). `GET /health` reports process liveness; `GET /ready` returns 200 once the database and auth are reachable, and lists every integration's mode.
 
 ## Safety boundaries
 

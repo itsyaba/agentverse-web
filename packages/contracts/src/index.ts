@@ -19,7 +19,7 @@ export const taskStatusSchema = z.enum([
 
 export const paymentStatusSchema = z.enum([
   'proposed', 'reserved', 'awaiting_approval', 'authorized', 'submitted',
-  'confirmed', 'rejected', 'failed', 'unknown',
+  'confirmed', 'simulated', 'rejected', 'failed', 'unknown',
 ]);
 
 export const capabilitySchema = z.enum(['research', 'analysis', 'audio', 'review']);
@@ -61,6 +61,8 @@ export const missionEventSchema = z.discriminatedUnion('type', [
 
 export type MissionEvent = z.infer<typeof missionEventSchema>;
 export { applyMissionEvent, initialMissionView } from './replay.js';
+export * from './money.js';
+export * from './api.js';
 export type { MissionView } from './replay.js';
 
 /** Reject missing dependencies, duplicate IDs and cycles before any external effect. */
