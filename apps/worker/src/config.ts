@@ -18,6 +18,10 @@ const schema = z.object({
   LLM_API_KEY: z.string().min(1).optional(),
   LLM_BASE_URL: z.url().optional(),
   LLM_MODEL: z.string().min(1).optional(),
+  SOLANA_RPC_URL: z.url().default('https://api.devnet.solana.com'),
+  AGENT_BUYER_KEYPAIR_PATH: z.string().min(1).optional(),
+  /** Seconds to wait for confirmation before recording a payment as unknown. */
+  PAYMENT_CONFIRM_SECONDS: z.coerce.number().int().min(5).max(120).default(45),
 });
 
 export type WorkerConfig = {
@@ -34,6 +38,10 @@ export type WorkerConfig = {
   atlasMode: 'fixture' | 'live';
   /** Present only when ATLAS_MODE=live; never passed to clients or logged. */
   llm: { apiKey: string; baseUrl: string; model: string } | null;
+  solanaRpcUrl: string;
+  buyerKeypairPath: string | null;
+  paymentConfirmMs: number;
+  paymentPollMs: number;
 };
 
 export function loadWorkerConfig(env: NodeJS.ProcessEnv = process.env): WorkerConfig {
@@ -41,6 +49,13 @@ export function loadWorkerConfig(env: NodeJS.ProcessEnv = process.env): WorkerCo
   if (parsed.APP_MODE === 'live' && parsed.PAYMENT_MODE === 'fixture') throw new Error('Live mode cannot use fixture payments');
   if (parsed.ATLAS_MODE === 'live' && !(parsed.LLM_API_KEY && parsed.LLM_BASE_URL && parsed.LLM_MODEL)) {
     throw new Error('ATLAS_MODE=live needs LLM_API_KEY, LLM_BASE_URL and LLM_MODEL');
+  }
+  if (parsed.PAYMENT_MODE === 'x402') {
+    // Not enabled until a facilitator's /supported response is verified for x402 v2 exact on devnet.
+    throw new Error('PAYMENT_MODE=x402 is not available yet; use direct-devnet (verified transfer, not x402)');
+  }
+  if (parsed.PAYMENT_MODE === 'direct-devnet' && !parsed.AGENT_BUYER_KEYPAIR_PATH) {
+    throw new Error('PAYMENT_MODE=direct-devnet needs AGENT_BUYER_KEYPAIR_PATH');
   }
   const origins = [
     ...parsed.PROVIDER_ALLOWLIST.split(','),
@@ -57,6 +72,10 @@ export function loadWorkerConfig(env: NodeJS.ProcessEnv = process.env): WorkerCo
     providerOrigins: new Set(origins),
     approvalPollMs: 3000,
     atlasMode: parsed.ATLAS_MODE,
+    solanaRpcUrl: parsed.SOLANA_RPC_URL,
+    buyerKeypairPath: parsed.AGENT_BUYER_KEYPAIR_PATH ?? null,
+    paymentConfirmMs: parsed.PAYMENT_CONFIRM_SECONDS * 1000,
+    paymentPollMs: 1500,
     llm: parsed.ATLAS_MODE === 'live' ? { apiKey: parsed.LLM_API_KEY!, baseUrl: parsed.LLM_BASE_URL!, model: parsed.LLM_MODEL! } : null,
   };
 }

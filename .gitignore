@@ -14,3 +14,4 @@ wallets/
 .impeccable/questions/
 .impeccable/mocks/
 .impeccable/review/
+.secrets/

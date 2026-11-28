@@ -61,14 +61,15 @@ Legend: `[x]` done and verified · `[ ]` open · **Blocked:** needs something fr
 
 **Exit:** a live mission returns real, source-linked research and playable audio, or an explicit failure. No invented citations. Verified so far with stubbed upstream APIs only (real worker, provider HTTP, Postgres and Storage).
 
-## M6 — Solana devnet payments (Dec 1) — **Blocked:** devnet wallet and asset
+## M6 — Solana devnet payments (Nov 29) — 🟡 code done, real transfer waits for a funded wallet
 
-- [ ] `pnpm check:devnet`: RPC genesis, buyer balance, mint and decimals, recipient token accounts, facilitator `/supported` (read-only).
-- [ ] Payment intent lifecycle: atomic reservation → (approval) → sign → submit → confirm → receipt; `unknown` on timeout, never auto-resign.
-- [ ] x402 V2 `exact` paid routes on SCOUT/ECHO if the facilitator supports devnet; otherwise a verified direct devnet transfer, labeled as such.
-- [ ] Approval threshold with stored-intent approve/reject API and expiry.
-- [ ] Reconciliation on worker restart; paid-failure handling.
-- [ ] Tests: wrong mint/recipient/amount rejected, duplicate request does not charge twice, RPC timeout leaves `unknown`.
+- [x] `pnpm check:devnet` (read-only): RPC genesis, mint owner/decimals, buyer SOL and token balance, recipient token accounts, facilitator `/supported` when configured. Verified on devnet: the Circle USDC mint exists with 6 decimals.
+- [x] `pnpm setup:devnet`: isolated test keypairs in gitignored `.secrets/devnet/`, optional valueless 6-decimal test mint, recipient token accounts. `pnpm devnet:register` writes recipient wallets and test-mint offers to the registry.
+- [x] Payment intent lifecycle with Solana Kit: atomic reservation → (approval) → sign memo+TransferChecked from stored terms → persist signature and blockhash expiry → broadcast → confirm → verify on chain → receipt. Timeout → `unknown`, reservation kept, never re-signed; expiry or on-chain error → definitive failure and release.
+- [x] Providers verify the transfer themselves (own wallet, own price, memo bound to the purchase key); one payment reference per purchase.
+- [ ] x402 V2 `exact`: disabled. No facilitator `/supported` response for devnet has been verified yet; live payments are labeled `direct-devnet` (a verified transfer, not x402).
+- [x] Tests: verifier rejects wrong memo/mint/recipient/amount/payer/balance delta; fake-chain lifecycle (confirmed receipts, timeout → unknown → reconcile without re-signing, expiry → release, provider refuses unpaid/foreign payment).
+- [ ] Real confirmed devnet payment with Explorer link. **Blocked:** RPC airdrop returns HTTP 410; the buyer `FGvfTYZn4Xw4HSViLJVCKrutYZzc5LmiqLGBMdUe9P1Y` needs devnet SOL (faucet.solana.com) and devnet USDC (faucet.circle.com), or SOL only and `pnpm setup:devnet` creates a test token.
 
 **Exit:** at least one real, confirmed devnet payment is tied to a specific service request, with an Explorer link and a stored receipt.
 

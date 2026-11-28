@@ -37,7 +37,7 @@ export async function checkProviderHealth(input: {
 
 /** Buy one service result. The purchase key (payment intent ID) makes retries return the stored result. */
 export async function callProvider<T extends z.ZodType>(input: {
-  url: URL; token: string; purchaseKey: string; fixturePayment: boolean; body: unknown;
+  url: URL; token: string; purchaseKey: string; paymentHeaders: Record<string, string>; body: unknown;
   resultSchema: T; timeoutMs: number; fetchImpl?: typeof fetch;
 }): Promise<{ result: z.infer<T>; replayed: boolean }> {
   let response: Response;
@@ -50,7 +50,7 @@ export async function callProvider<T extends z.ZodType>(input: {
         'content-type': 'application/json',
         authorization: `Bearer ${input.token}`,
         'idempotency-key': input.purchaseKey,
-        ...(input.fixturePayment ? { 'x-fixture-payment': input.purchaseKey } : {}),
+        ...input.paymentHeaders,
       },
       body: JSON.stringify(input.body),
     });

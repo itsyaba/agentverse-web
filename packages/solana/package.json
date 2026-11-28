@@ -1,0 +1,30 @@
+{
+  "name": "@agentverse/solana",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "tsc --noEmit",
+    "setup:devnet": "tsx --env-file-if-exists=../../.env src/cli/setup-devnet.ts",
+    "check:devnet": "tsx --env-file-if-exists=../../.env src/cli/check-devnet.ts"
+  },
+  "dependencies": {
+    "@solana-program/memo": "0.16.0",
+    "@solana-program/system": "0.16.0",
+    "@solana-program/token": "0.18.0",
+    "@solana/kit": "8.6.0",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "typescript": "5.9.3",
+    "vitest": "4.1.11",
+    "tsx": "4.23.12"
+  }
+}

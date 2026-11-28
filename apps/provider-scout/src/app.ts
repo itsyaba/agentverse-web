@@ -1,6 +1,6 @@
 import { researchRequestSchema, researchResultSchema, type ResearchResult } from '@agentverse/contracts';
 import type { Pool } from '@agentverse/db';
-import { createProviderApp } from '@agentverse/provider-kit';
+import { createProviderApp, type PaymentCheck } from '@agentverse/provider-kit';
 import { firecrawlResearch, type FirecrawlConfig } from './firecrawl.js';
 
 /**
@@ -26,12 +26,14 @@ export function fixtureResearch(brief: string, maxSources: number, now = new Dat
 /** `providerId` defaults to the registry slug; tests may run a separate instance under another slug. */
 export function createScoutApp(options: {
   pool: Pool; internalToken: string; mode: 'fixture' | 'live'; providerId?: string;
-  contentMode?: 'fixture' | 'live'; firecrawl?: FirecrawlConfig; fetchImpl?: typeof fetch;
+  contentMode?: 'fixture' | 'live';
+  verifyPayment?: (input: { purchaseKey: string; signature: string }) => Promise<PaymentCheck>; firecrawl?: FirecrawlConfig; fetchImpl?: typeof fetch;
 }) {
   const contentMode = options.contentMode ?? 'fixture';
   if (contentMode === 'live' && !options.firecrawl?.apiKey) throw new Error('Live SCOUT needs FIRECRAWL_API_KEY');
   return createProviderApp({
     contentMode,
+    verifyPayment: options.verifyPayment,
     providerId: options.providerId ?? 'scout',
     capability: 'research',
     path: '/v1/research',

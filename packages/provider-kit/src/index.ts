@@ -17,9 +17,17 @@ export type ProviderOptions<Req extends z.ZodType, Res extends z.ZodType> = {
   requestSchema: Req;
   resultSchema: Res;
   fulfill: (input: z.infer<Req>, context: { purchaseKey: string }) => Promise<z.infer<Res>>;
+  /**
+   * Live payment check for `mode: 'live'`: verify the on-chain payment named by the
+   * request against this provider's own terms. Without it, live mode refuses (501).
+   */
+  verifyPayment?: (input: { purchaseKey: string; signature: string }) => Promise<PaymentCheck>;
   timeoutMs?: number;
 };
 
+export type PaymentCheck = { ok: true; reference: string } | { ok: false; code: string };
+
+const signatureSchema = z.string().regex(/^[1-9A-HJ-NP-Za-km-z]{64,90}$/);
 const purchaseKeySchema = z.string().regex(/^[A-Za-z0-9:._-]{8,200}$/);
 /** A purchase stuck in "paid" longer than this is treated as crashed and re-run. */
 const STALE_MS = 120_000;
@@ -67,26 +75,46 @@ export function createProviderApp<Req extends z.ZodType, Res extends z.ZodType>(
     const requestHash = createHash('sha256').update(JSON.stringify(parsed.data)).digest('hex');
 
     // Payment verification. Fixture mode accepts only a simulated intent that the
-    // AgentVerse database recorded for this provider; live x402 arrives in M6.
-    const paymentReference = request.header('x-fixture-payment');
-    if (options.mode !== 'fixture') return send(fail(501, 'LIVE_PAYMENT_NOT_IMPLEMENTED', 'Live payment verification is not available yet'));
-    if (paymentReference !== purchaseKey) {
-      return send(fail(402, 'PAYMENT_REQUIRED', 'A simulated payment for this purchase key is required', {
-        accepts: [{ scheme: 'fixture', providerId: options.providerId, capability: options.capability }],
-      }));
+    // AgentVerse database recorded for this provider. Live mode verifies a confirmed
+    // devnet transfer bound to this purchase key (memo) against the provider's own terms.
+    let paymentReference: string;
+    if (options.mode === 'fixture') {
+      if (request.header('x-fixture-payment') !== purchaseKey) {
+        return send(fail(402, 'PAYMENT_REQUIRED', 'A simulated payment for this purchase key is required', {
+          accepts: [{ scheme: 'fixture', providerId: options.providerId, capability: options.capability }],
+        }));
+      }
+      const paid = await options.pool.query(
+        `select 1 from public.payment_intents i join public.agents a on a.id = i.agent_id
+         where i.id::text = $1 and a.slug = $2 and i.protocol = 'fixture' and i.status = 'simulated'`,
+        [purchaseKey, options.providerId],
+      );
+      if (paid.rowCount === 0) return send(fail(402, 'PAYMENT_NOT_VERIFIED', 'No settled simulated payment matches this purchase'));
+      paymentReference = `fixture:${purchaseKey}`;
+    } else {
+      if (!options.verifyPayment) return send(fail(501, 'LIVE_PAYMENT_NOT_CONFIGURED', 'Live payment verification is not configured'));
+      const signature = signatureSchema.safeParse(request.header('x-payment-signature'));
+      if (!signature.success) {
+        return send(fail(402, 'PAYMENT_REQUIRED', 'A confirmed devnet payment signature is required', {
+          accepts: [{ scheme: 'direct-devnet', providerId: options.providerId, capability: options.capability, memo: `agentverse:${purchaseKey}` }],
+        }));
+      }
+      const check = await options.verifyPayment({ purchaseKey, signature: signature.data });
+      if (!check.ok) return send(fail(402, 'PAYMENT_NOT_VERIFIED', 'The payment did not match this purchase', { reason: check.code }));
+      paymentReference = check.reference;
     }
-    const paid = await options.pool.query(
-      `select 1 from public.payment_intents i join public.agents a on a.id = i.agent_id
-       where i.id::text = $1 and a.slug = $2 and i.protocol = 'fixture' and i.status = 'simulated'`,
-      [purchaseKey, options.providerId],
-    );
-    if (paid.rowCount === 0) return send(fail(402, 'PAYMENT_NOT_VERIFIED', 'No settled simulated payment matches this purchase'));
 
-    await options.pool.query(
-      `insert into public.provider_purchases (provider_id, purchase_key, request_hash, status, payment_reference)
-       values ($1, $2, $3, 'paid', $4) on conflict do nothing`,
-      [options.providerId, purchaseKey, requestHash, `fixture:${purchaseKey}`],
-    );
+    try {
+      await options.pool.query(
+        `insert into public.provider_purchases (provider_id, purchase_key, request_hash, status, payment_reference)
+         values ($1, $2, $3, 'paid', $4) on conflict (provider_id, purchase_key) do nothing`,
+        [options.providerId, purchaseKey, requestHash, paymentReference],
+      );
+    } catch (error) {
+      // One on-chain payment can pay for exactly one purchase.
+      if ((error as { code?: string }).code === '23505') return send(fail(409, 'PAYMENT_ALREADY_USED', 'This payment was already used for another purchase'));
+      throw error;
+    }
     // Claim the purchase for fulfillment. Only a fresh, failed or stale purchase is (re)run.
     const claim = await options.pool.query<{ request_hash: string; status: string; result: unknown; error_code: string | null; claimed: boolean }>(
       `with current as (
@@ -138,3 +166,4 @@ export function createProviderApp<Req extends z.ZodType, Res extends z.ZodType>(
 
   return app;
 }
+export { createDirectDevnetVerifier } from './devnet-verifier.js';

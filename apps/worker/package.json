@@ -9,17 +9,20 @@
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "build": "tsc --noEmit"
+    "build": "tsc --noEmit",
+    "devnet:register": "tsx --env-file-if-exists=../../.env src/cli/register-devnet.ts"
   },
   "dependencies": {
     "@agentverse/ai": "workspace:*",
     "@agentverse/contracts": "workspace:*",
     "@agentverse/db": "workspace:*",
     "@agentverse/orchestration": "workspace:*",
+    "@agentverse/solana": "workspace:*",
     "zod": "4.4.3"
   },
   "devDependencies": {
     "@agentverse/provider-echo": "workspace:*",
+    "@agentverse/provider-kit": "workspace:*",
     "@agentverse/provider-scout": "workspace:*",
     "@types/node": "24.19.2",
     "tsx": "4.23.12",

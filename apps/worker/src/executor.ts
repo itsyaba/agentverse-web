@@ -6,13 +6,14 @@ import { DbPolicyError, mapDbErrors, withTransaction, type Pool, type Queryable 
 import { analyzeResearch, LlmError, planMission as planWithModel } from '@agentverse/ai';
 import { buildFixtureReport, rankOffers, readyTasks } from '@agentverse/orchestration';
 import type { WorkerConfig } from './config.js';
+import type { PaymentAdapter } from './payments.js';
 import { allowedProviderUrl, callProvider, checkProviderHealth, ProviderCallError } from './providers.js';
 
 export const ATLAS_AGENT_ID = 'a0000000-0000-4000-8000-000000000000';
 const TERMINAL = new Set(['completed', 'failed', 'cancelled']);
 const IN_PROGRESS = new Set(['discovering', 'awaiting_payment', 'running', 'validating']);
 
-export type ExecutorContext = { pool: Pool; config: WorkerConfig; fetchImpl?: typeof fetch };
+export type ExecutorContext = { pool: Pool; config: WorkerConfig; fetchImpl?: typeof fetch; payments?: PaymentAdapter };
 export type MissionOutcome = { outcome: 'done' } | { outcome: 'paused'; retryInMs: number };
 
 /** Transient failure: the job is retried later. Never used after an uncertain payment. */
@@ -264,7 +265,7 @@ async function runPaidTask(ctx: ExecutorContext, mission: MissionRow, task: Task
   try {
     intent = await mapDbErrors(async () => (await ctx.pool.query<{ intent_id: string; intent_status: string }>(
       'select * from public.reserve_payment($1, $2, $3, $4, $5, $6, $7)',
-      [mission.id, task.id, offerId, protocol, null, `intent:${task.id}`, task.id])).rows[0]!);
+      [mission.id, task.id, offerId, protocol, protocol === 'fixture' ? null : ctx.payments?.payer ?? null, `intent:${task.id}`, task.id])).rows[0]!);
   } catch (error) {
     if (error instanceof DbPolicyError) {
       await failTask(ctx, mission.id, { ...task, agent_id: agentId }, error.code);
@@ -278,16 +279,18 @@ async function runPaidTask(ctx: ExecutorContext, mission: MissionRow, task: Task
     await failTask(ctx, mission.id, { ...task, agent_id: agentId }, 'PAYMENT_NOT_AUTHORIZED');
     return 'continue';
   }
-  if (intent.intent_status === 'authorized') {
-    if (protocol !== 'fixture') {
-      // Devnet settlement arrives in M6. Release the reservation; never call a paid service unpaid.
-      await ctx.pool.query(`select public.fail_payment($1, 'LIVE_PAYMENT_UNAVAILABLE')`, [intent.intent_id]);
-      await failTask(ctx, mission.id, { ...task, agent_id: agentId }, 'LIVE_PAYMENT_UNAVAILABLE');
+  let signature: string | null = null;
+  if (intent.intent_status === 'authorized' && protocol === 'fixture') {
+    await ctx.pool.query('select public.settle_simulated_payment($1)', [intent.intent_id]);
+  } else if (['authorized', 'submitted', 'unknown', 'confirmed'].includes(intent.intent_status) && protocol !== 'fixture') {
+    const settled = await settleLive(ctx, intent.intent_id);
+    if (settled.state === 'pending') return 'paused';
+    if (settled.state === 'failed') {
+      await failTask(ctx, mission.id, { ...task, agent_id: agentId }, settled.code);
       return 'continue';
     }
-    await ctx.pool.query('select public.settle_simulated_payment($1)', [intent.intent_id]);
-  } else if (intent.intent_status !== 'simulated' && intent.intent_status !== 'confirmed') {
-    // submitted/unknown: settlement is uncertain. Do not call the provider or pay again.
+    signature = settled.signature;
+  } else if (intent.intent_status !== 'simulated') {
     return 'paused';
   }
 
@@ -311,7 +314,8 @@ async function runPaidTask(ctx: ExecutorContext, mission: MissionRow, task: Task
   const resultSchema = task.capability === 'research' ? researchResultSchema : audioResultSchema;
   try {
     const { result } = await callProvider({
-      url, token: ctx.config.internalToken, purchaseKey: intent.intent_id, fixturePayment: protocol === 'fixture',
+      url, token: ctx.config.internalToken, purchaseKey: intent.intent_id,
+      paymentHeaders: signature ? { 'x-payment-signature': signature } : { 'x-fixture-payment': intent.intent_id },
       body, resultSchema, timeoutMs: 90_000, fetchImpl: ctx.fetchImpl,
     });
     await withTransaction(ctx.pool, async (client) => {
@@ -329,6 +333,80 @@ async function runPaidTask(ctx: ExecutorContext, mission: MissionRow, task: Task
     await failTask(ctx, mission.id, { ...task, agent_id: agentId }, error.code);
   }
   return 'continue';
+}
+
+type LiveIntent = {
+  status: string; payer: string | null; recipient: string | null; mint: string; decimals: number; amount: string;
+  tx_signature: string | null; tx_last_valid_block_height: string | null;
+};
+
+type Settlement = { state: 'confirmed'; signature: string } | { state: 'pending' } | { state: 'failed'; code: string };
+
+/**
+ * Live settlement for one authorized intent. The signature is persisted before the
+ * transaction is broadcast; a timeout records `unknown` and keeps the reservation.
+ * A possibly-landed payment is never signed again: re-entry only reconciles.
+ */
+async function settleLive(ctx: ExecutorContext, intentId: string): Promise<Settlement> {
+  const load = async () => (await ctx.pool.query<LiveIntent>(
+    `select status, payer, recipient, mint, decimals, amount_base_units::text as amount, tx_signature, tx_last_valid_block_height::text
+     from public.payment_intents where id = $1`, [intentId])).rows[0]!;
+  let intent = await load();
+  if (intent.status === 'confirmed') return { state: 'confirmed', signature: intent.tx_signature! };
+  const adapter = ctx.payments;
+  if (intent.status === 'authorized') {
+    if (!adapter || intent.payer !== adapter.payer || !intent.recipient) {
+      await ctx.pool.query(`select public.fail_payment($1, 'PAYMENT_ADAPTER_UNAVAILABLE')`, [intentId]);
+      return { state: 'failed', code: 'PAYMENT_ADAPTER_UNAVAILABLE' };
+    }
+    let transfer;
+    try {
+      transfer = await adapter.sign(terms(intentId, intent));
+    } catch {
+      throw new RetryLater('RPC_UNAVAILABLE'); // Nothing was signed or sent.
+    }
+    await ctx.pool.query('select public.mark_payment_submitted($1, $2, $3)',
+      [intentId, transfer.signature, transfer.lastValidBlockHeight.toString()]);
+    try {
+      await adapter.broadcast(transfer);
+    } catch {
+      // Ambiguous: the node may still have forwarded it. Reconciliation decides.
+    }
+    intent = await load();
+  }
+  if (!adapter || !intent.tx_signature) return { state: 'pending' };
+  const signature = intent.tx_signature;
+  const lastValid = intent.tx_last_valid_block_height === null ? null : BigInt(intent.tx_last_valid_block_height);
+  const deadline = Date.now() + ctx.config.paymentConfirmMs;
+  for (;;) {
+    const state = await adapter.status(signature, lastValid).catch(() => ({ state: 'pending' as const }));
+    if (state.state === 'confirmed') {
+      const verified = await adapter.verify(signature, terms(intentId, intent)).catch(() => null);
+      if (!verified) return { state: 'pending' };
+      if (!verified.ok) {
+        // Landed but not what we signed for: keep it reserved and unknown for manual reconciliation.
+        if (intent.status === 'submitted') await ctx.pool.query('select public.mark_payment_unknown($1)', [intentId]);
+        return { state: 'failed', code: 'PAYMENT_VERIFICATION_FAILED' };
+      }
+      await ctx.pool.query('select public.confirm_payment($1, $2, $3, $4, $5)',
+        [intentId, signature, intent.amount, state.confirmation, state.slot.toString()]);
+      return { state: 'confirmed', signature };
+    }
+    if (state.state === 'failed' || state.state === 'expired') {
+      const code = state.state === 'failed' ? 'TX_FAILED' : 'TX_EXPIRED';
+      await ctx.pool.query('select public.fail_payment($1, $2, true)', [intentId, code]);
+      return { state: 'failed', code };
+    }
+    if (Date.now() >= deadline) {
+      if (intent.status === 'submitted') await ctx.pool.query('select public.mark_payment_unknown($1)', [intentId]);
+      return { state: 'pending' };
+    }
+    await new Promise((resolve) => setTimeout(resolve, ctx.config.paymentPollMs));
+  }
+}
+
+function terms(intentId: string, intent: LiveIntent) {
+  return { intentId, mint: intent.mint, decimals: intent.decimals, recipient: intent.recipient!, amount: BigInt(intent.amount) };
 }
 
 /** Expire a pending approval past its deadline; otherwise keep waiting. */

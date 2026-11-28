@@ -16,6 +16,7 @@
     "@agentverse/contracts": "workspace:*",
     "@agentverse/db": "workspace:*",
     "@agentverse/provider-kit": "workspace:*",
+    "@agentverse/solana": "workspace:*",
     "zod": "4.4.3"
   },
   "devDependencies": {

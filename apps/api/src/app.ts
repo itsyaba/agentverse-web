@@ -51,9 +51,10 @@ export function createApp({ config, pool, verifyToken }: AppDependencies): Expre
       integrations: {
         database,
         auth,
-        research: 'not-configured',
-        audio: 'not-configured',
-        payment: config.PAYMENT_MODE === 'fixture' ? 'simulated-only' : 'not-verified',
+        // Content and payment modes are owned by the worker and providers; their /health and the
+        // per-artifact `mode` are authoritative. This reports what the API was configured for.
+        payment: config.PAYMENT_MODE === 'fixture' ? 'simulated-only'
+          : config.PAYMENT_MODE === 'direct-devnet' ? 'direct-devnet-transfer (not x402)' : 'not-verified',
       },
     });
   });
