@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { AppConfig } from '../config.js';
 import { requireCompanyMember, requireMissionMember } from '../access.js';
 import { userIdOf } from '../auth.js';
-import { ApiError } from '../http.js';
+import { ApiError, notFound } from '../http.js';
 
 const TERMINAL = new Set(['completed', 'failed', 'cancelled']);
 /** Upper bound for any single mission budget, in whole tokens. */
@@ -232,6 +232,39 @@ export function missionsRouter(pool: Pool, config: AppConfig): Router {
     const userId = userIdOf(response.locals);
     await requireMissionMember(pool, userId, request.params.id);
     response.json({ payments: await loadPayments(pool, request.params.id) });
+  });
+
+  router.get('/:id/artifacts', async (request, response) => {
+    const userId = userIdOf(response.locals);
+    await requireMissionMember(pool, userId, request.params.id);
+    const { rows } = await pool.query<{ id: string; task_id: string | null; kind: string; mode: string; content: unknown; created_at: Date }>(
+      `select id, task_id, kind, mode, content, created_at from public.artifacts where mission_id = $1 order by created_at`, [request.params.id]);
+    response.json({
+      artifacts: rows.map((row) => ({
+        id: row.id, taskId: row.task_id, kind: row.kind, mode: row.mode, content: row.content, createdAt: row.created_at.toISOString(),
+      })),
+    });
+  });
+
+  // Streams a private MP3 after the tenant check; the storage path never comes from the client.
+  router.get('/:id/artifacts/:artifactId/audio', async (request, response) => {
+    const userId = userIdOf(response.locals);
+    await requireMissionMember(pool, userId, request.params.id);
+    if (!z.uuid().safeParse(request.params.artifactId).success) throw notFound('Artifact');
+    const { rows } = await pool.query<{ path: string | null }>(
+      `select content #>> '{audio,storagePath}' as path from public.artifacts
+       where id = $1 and mission_id = $2 and kind = 'audio' and mode = 'live'`, [request.params.artifactId, request.params.id]);
+    const path = rows[0]?.path;
+    if (!path || !/^echo\/[a-z0-9_.-]{1,200}\.mp3$/.test(path)) throw notFound('Audio');
+    if (!config.SUPABASE_URL || !config.SUPABASE_SERVICE_ROLE_KEY) throw new ApiError(503, 'AUDIO_STORAGE_UNAVAILABLE', 'Audio storage is not configured');
+    const upstream = await fetch(`${config.SUPABASE_URL}/storage/v1/object/mission-audio/${path}`, {
+      headers: { authorization: `Bearer ${config.SUPABASE_SERVICE_ROLE_KEY}`, apikey: config.SUPABASE_SERVICE_ROLE_KEY },
+      signal: AbortSignal.timeout(20_000),
+    }).catch(() => null);
+    if (!upstream?.ok) throw new ApiError(502, 'AUDIO_FETCH_FAILED', 'Audio could not be loaded');
+    response.setHeader('content-type', 'audio/mpeg');
+    response.setHeader('cache-control', 'private, max-age=300');
+    response.send(Buffer.from(await upstream.arrayBuffer()));
   });
 
   return router;

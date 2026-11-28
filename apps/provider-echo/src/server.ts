@@ -7,12 +7,25 @@ const env = z.object({
   ECHO_PORT: z.coerce.number().int().min(1).max(65535).default(4022),
   DATABASE_URL: z.string().startsWith('postgres'),
   INTERNAL_SERVICE_TOKEN: z.string().min(32),
+  /** Audio source: fixture (no audio) or ElevenLabs. Payment mode is APP_MODE. */
+  ECHO_MODE: z.enum(['fixture', 'live']).default('fixture'),
+  ELEVENLABS_API_KEY: z.string().min(1).optional(),
+  ELEVENLABS_VOICE_ID: z.string().min(1).optional(),
+  ELEVENLABS_MODEL_ID: z.string().min(1).optional(),
+  SUPABASE_URL: z.url().optional(),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
 }).parse(Object.fromEntries(Object.entries(process.env).filter(([, value]) => value !== '')));
 
 const pool = createPool(env.DATABASE_URL, 5);
-const app = createEchoApp({ pool, internalToken: env.INTERNAL_SERVICE_TOKEN, mode: env.APP_MODE });
+const app = createEchoApp({
+  pool, internalToken: env.INTERNAL_SERVICE_TOKEN, mode: env.APP_MODE, contentMode: env.ECHO_MODE,
+  voice: env.ELEVENLABS_API_KEY && env.ELEVENLABS_VOICE_ID
+    ? { apiKey: env.ELEVENLABS_API_KEY, voiceId: env.ELEVENLABS_VOICE_ID, modelId: env.ELEVENLABS_MODEL_ID } : undefined,
+  storage: env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY
+    ? { supabaseUrl: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY } : undefined,
+});
 const server = app.listen(env.ECHO_PORT, () => {
-  process.stdout.write(`ECHO provider listening on :${env.ECHO_PORT} (${env.APP_MODE})\n`);
+  process.stdout.write(`ECHO provider listening on :${env.ECHO_PORT} (payments: ${env.APP_MODE}, audio: ${env.ECHO_MODE})\n`);
 });
 const shutdown = () => server.close(() => void pool.end().finally(() => process.exit(0)));
 process.on('SIGTERM', shutdown);

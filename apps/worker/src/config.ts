@@ -13,6 +13,11 @@ const schema = z.object({
   PROVIDER_ALLOWLIST: z.string().default('http://localhost:4021,http://localhost:4022'),
   SCOUT_SERVICE_URL: z.url().optional(),
   ECHO_SERVICE_URL: z.url().optional(),
+  /** ATLAS planning/analysis: fixture (deterministic, labeled) or live (OpenAI-compatible model). */
+  ATLAS_MODE: z.enum(['fixture', 'live']).default('fixture'),
+  LLM_API_KEY: z.string().min(1).optional(),
+  LLM_BASE_URL: z.url().optional(),
+  LLM_MODEL: z.string().min(1).optional(),
 });
 
 export type WorkerConfig = {
@@ -26,11 +31,17 @@ export type WorkerConfig = {
   providerOrigins: Set<string>;
   /** Delay before re-checking a mission that waits for founder approval. */
   approvalPollMs: number;
+  atlasMode: 'fixture' | 'live';
+  /** Present only when ATLAS_MODE=live; never passed to clients or logged. */
+  llm: { apiKey: string; baseUrl: string; model: string } | null;
 };
 
 export function loadWorkerConfig(env: NodeJS.ProcessEnv = process.env): WorkerConfig {
   const parsed = schema.parse(Object.fromEntries(Object.entries(env).filter(([, value]) => value !== '')));
   if (parsed.APP_MODE === 'live' && parsed.PAYMENT_MODE === 'fixture') throw new Error('Live mode cannot use fixture payments');
+  if (parsed.ATLAS_MODE === 'live' && !(parsed.LLM_API_KEY && parsed.LLM_BASE_URL && parsed.LLM_MODEL)) {
+    throw new Error('ATLAS_MODE=live needs LLM_API_KEY, LLM_BASE_URL and LLM_MODEL');
+  }
   const origins = [
     ...parsed.PROVIDER_ALLOWLIST.split(','),
     parsed.SCOUT_SERVICE_URL, parsed.ECHO_SERVICE_URL,
@@ -45,5 +56,7 @@ export function loadWorkerConfig(env: NodeJS.ProcessEnv = process.env): WorkerCo
     leaseSeconds: parsed.WORKER_LEASE_SECONDS,
     providerOrigins: new Set(origins),
     approvalPollMs: 3000,
+    atlasMode: parsed.ATLAS_MODE,
+    llm: parsed.ATLAS_MODE === 'live' ? { apiKey: parsed.LLM_API_KEY!, baseUrl: parsed.LLM_BASE_URL!, model: parsed.LLM_MODEL! } : null,
   };
 }

@@ -12,6 +12,7 @@
     "build": "tsc --noEmit"
   },
   "dependencies": {
+    "@agentverse/ai": "workspace:*",
     "@agentverse/contracts": "workspace:*",
     "@agentverse/db": "workspace:*",
     "@agentverse/orchestration": "workspace:*",

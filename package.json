@@ -28,6 +28,6 @@
     "db:status": "supabase status",
     "db:reset": "supabase db reset",
     "db:migrate": "supabase migration up",
-    "test:db": "scripts/with-local-supabase.sh pnpm --filter @agentverse/db --filter @agentverse/api --filter @agentverse/worker test"
+    "test:db": "scripts/with-local-supabase.sh pnpm --filter @agentverse/db --filter @agentverse/api --filter @agentverse/worker --filter @agentverse/provider-echo test"
   }
 }

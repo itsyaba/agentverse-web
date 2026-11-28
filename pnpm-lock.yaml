@@ -326,6 +326,9 @@ importers:
 
   apps/worker:
     dependencies:
+      '@agentverse/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
       '@agentverse/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -351,6 +354,28 @@ importers:
       tsx:
         specifier: 4.23.12
         version: 4.23.12
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: 4.1.11
+        version: 4.1.11(@types/node@24.19.2)(vite@8.4.0(@types/node@24.19.2)(esbuild@0.28.2)(tsx@4.23.12))
+
+  packages/ai:
+    dependencies:
+      '@agentverse/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@agentverse/orchestration':
+        specifier: workspace:*
+        version: link:../orchestration
+      zod:
+        specifier: 4.4.3
+        version: 4.4.3
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.2
+        version: 24.19.2
       typescript:
         specifier: 5.9.3
         version: 5.9.3

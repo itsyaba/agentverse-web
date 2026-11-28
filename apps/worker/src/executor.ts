@@ -3,7 +3,8 @@ import {
   audioResultSchema, researchResultSchema, type MissionEvent, type MissionEventType,
 } from '@agentverse/contracts';
 import { DbPolicyError, mapDbErrors, withTransaction, type Pool, type Queryable } from '@agentverse/db';
-import { buildFixtureReport, planTemplateMission, rankOffers, readyTasks } from '@agentverse/orchestration';
+import { analyzeResearch, LlmError, planMission as planWithModel } from '@agentverse/ai';
+import { buildFixtureReport, rankOffers, readyTasks } from '@agentverse/orchestration';
 import type { WorkerConfig } from './config.js';
 import { allowedProviderUrl, callProvider, checkProviderHealth, ProviderCallError } from './providers.js';
 
@@ -126,7 +127,11 @@ async function finishMission(ctx: ExecutorContext, missionId: string, result: { 
 
 /** Create the task DAG once. A replayed job finds the tasks already present. */
 async function planMission(ctx: ExecutorContext, mission: MissionRow): Promise<void> {
-  const plan = planTemplateMission(mission.objective);
+  // Model call happens outside the transaction; a replay just plans again and the status check discards it.
+  const plan = await planWithModel(mission.objective, ctx.config.llm, ctx.fetchImpl);
+  if (plan.fallbackReason && ctx.config.llm) {
+    process.stdout.write(`${JSON.stringify({ level: 'warn', event: 'planner.fallback', missionId: mission.id, reason: plan.fallbackReason })}\n`);
+  }
   await withTransaction(ctx.pool, async (client) => {
     const { rows } = await client.query<{ status: string }>('select status from public.missions where id = $1 for update', [mission.id]);
     if (rows[0]!.status !== 'planning') return;
@@ -202,13 +207,28 @@ async function dependencyArtifact(db: Queryable, task: TaskRow, kind: string): P
 }
 
 async function runAnalysis(ctx: ExecutorContext, mission: MissionRow, task: TaskRow): Promise<void> {
-  await withTransaction(ctx.pool, (client) => startTask(client, mission.id, task.id, ATLAS_AGENT_ID));
+  await withTransaction(ctx.pool, async (client) => {
+    await client.query('update public.tasks set attempt = attempt + 1 where id = $1', [task.id]);
+    await startTask(client, mission.id, task.id, ATLAS_AGENT_ID);
+  });
   const research = researchResultSchema.parse(await dependencyArtifact(ctx.pool, task, 'research'));
-  if (mission.mode !== 'fixture') {
-    // The model-based analysis arrives in M5; never pass a fixture report off as live.
-    return failTask(ctx, mission.id, task, 'LIVE_ANALYSIS_UNAVAILABLE');
+  let report;
+  if (ctx.config.llm) {
+    try {
+      report = await analyzeResearch({
+        objective: mission.objective, focus: typeof task.input.focus === 'string' ? task.input.focus : undefined,
+        research, llm: ctx.config.llm, fetchImpl: ctx.fetchImpl,
+      });
+    } catch (error) {
+      // An unavailable model may recover; bad or uncited output is a definitive failure, never replaced by a fixture.
+      if (error instanceof LlmError && error.code === 'LLM_UNAVAILABLE' && task.attempt + 1 < task.max_attempts) {
+        throw new RetryLater('LLM_UNAVAILABLE');
+      }
+      return failTask(ctx, mission.id, { ...task, agent_id: ATLAS_AGENT_ID }, error instanceof LlmError ? error.code : 'ANALYSIS_INVALID');
+    }
+  } else {
+    report = buildFixtureReport(mission.objective, research);
   }
-  const report = buildFixtureReport(mission.objective, research);
   await withTransaction(ctx.pool, async (client) => {
     const stored = await storeArtifact(client, { missionId: mission.id, taskId: task.id, kind: 'report', mode: report.mode, content: report });
     await storeArtifact(client, {

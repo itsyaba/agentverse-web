@@ -12,6 +12,8 @@ const environmentSchema = z.object({
   SOLANA_NETWORK: z.literal('devnet').default('devnet'),
   DATABASE_URL: z.string().startsWith('postgres').optional(),
   SUPABASE_URL: z.url().optional(),
+  /** Server only: used to stream private audio artifacts from Storage. */
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
   SOLANA_TEST_MINT: z.string().regex(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/).optional(),
   SOLANA_TEST_MINT_DECIMALS: z.coerce.number().int().min(0).max(18).optional(),
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(10).max(10000).default(300),

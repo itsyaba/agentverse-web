@@ -8,7 +8,10 @@ export type ProviderOptions<Req extends z.ZodType, Res extends z.ZodType> = {
   providerId: string;
   capability: string;
   path: `/v1/${string}`;
+  /** Payment verification mode. 'fixture' accepts only simulated intents recorded in the database. */
   mode: 'fixture' | 'live';
+  /** Where results come from: labeled placeholders or the real upstream API. Independent of payment mode. */
+  contentMode?: 'fixture' | 'live';
   pool: Pool;
   internalToken: string;
   requestSchema: Req;
@@ -45,7 +48,10 @@ export function createProviderApp<Req extends z.ZodType, Res extends z.ZodType>(
     ({ status, body: { code, message, providerId: options.providerId, ...extra } });
 
   app.get('/health', (_request, response) => {
-    response.json({ status: 'ok', providerId: options.providerId, capability: options.capability, mode: options.mode });
+    response.json({
+      status: 'ok', providerId: options.providerId, capability: options.capability,
+      mode: options.mode, contentMode: options.contentMode ?? 'fixture',
+    });
   });
 
   app.post(options.path, async (request, response) => {
@@ -116,7 +122,10 @@ export function createProviderApp<Req extends z.ZodType, Res extends z.ZodType>(
       );
       return send({ status: 200, body: { purchaseKey, result } });
     } catch (error) {
-      const code = error instanceof Error && error.message === 'PROVIDER_TIMEOUT' ? 'PROVIDER_TIMEOUT' : 'PROVIDER_FAILED';
+      // Typed upstream errors keep their code (e.g. RESEARCH_UNAVAILABLE); anything else is generic.
+      const typed = (error as { code?: unknown }).code;
+      const code = error instanceof Error && error.message === 'PROVIDER_TIMEOUT' ? 'PROVIDER_TIMEOUT'
+        : typeof typed === 'string' && /^[A-Z][A-Z_]{2,39}$/.test(typed) ? typed : 'PROVIDER_FAILED';
       await options.pool.query(
         `update public.provider_purchases set status = 'failed', error_code = $3, updated_at = now()
          where provider_id = $1 and purchase_key = $2`,

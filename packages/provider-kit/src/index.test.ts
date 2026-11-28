@@ -45,7 +45,7 @@ describe('provider gate', () => {
 
   it('reports identity and mode on /health', async () => {
     const response = await fetch(`${base}/health`);
-    expect(await response.json()).toEqual({ status: 'ok', providerId: 'unit', capability: 'research', mode: 'fixture' });
+    expect(await response.json()).toEqual({ status: 'ok', providerId: 'unit', capability: 'research', mode: 'fixture', contentMode: 'fixture' });
   });
 
   it('rejects missing or wrong service tokens', async () => {

@@ -53,7 +53,7 @@ describe.skipIf(!configured)('API (local Supabase integration)', () => {
 
   beforeAll(async () => {
     pool = createPool(env.DATABASE_URL!);
-    const config = loadConfig({ DATABASE_URL: env.DATABASE_URL, SUPABASE_URL: env.SUPABASE_URL });
+    const config = loadConfig({ DATABASE_URL: env.DATABASE_URL, SUPABASE_URL: env.SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: env.SUPABASE_SERVICE_ROLE_KEY });
     app = createApp({ config, pool, verifyToken: createSupabaseTokenVerifier(env.SUPABASE_URL!) });
     [alice, bob] = await Promise.all([signUp(), signUp()]);
   });
@@ -199,5 +199,30 @@ describe.skipIf(!configured)('API (local Supabase integration)', () => {
 
     const payments = await get(`/v1/missions/${mission.id}/payments`, alice);
     expect(payments.body.payments[0]).toMatchObject({ status: 'authorized', protocol: 'fixture', receipt: null });
+  });
+
+  it('lists artifacts and streams private audio only to mission members', async () => {
+    const { mission } = await createMission(alice);
+    const mp3 = Buffer.concat([Buffer.from('ID3'), Buffer.alloc(2048, 3)]);
+    const storagePath = `echo/${randomUUID()}.mp3`;
+    const upload = await fetch(`${env.SUPABASE_URL}/storage/v1/object/mission-audio/${storagePath}`, {
+      method: 'POST', body: mp3,
+      headers: { authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, apikey: env.SUPABASE_SERVICE_ROLE_KEY!, 'content-type': 'audio/mpeg' },
+    });
+    expect(upload.ok).toBe(true);
+    const content = { mode: 'live', characters: 40, audio: { storagePath, mimeType: 'audio/mpeg', bytes: mp3.length, sha256: '0'.repeat(64), durationSeconds: 0.1 } };
+    const artifact = await pool.query<{ id: string }>(
+      `insert into public.artifacts (mission_id, kind, mode, content, sha256) values ($1, 'audio', 'live', $2, $3) returning id`,
+      [mission.id, JSON.stringify(content), '0'.repeat(64)]);
+    const id = artifact.rows[0]!.id;
+
+    const list = await get(`/v1/missions/${mission.id}/artifacts`, alice);
+    expect(list.body.artifacts).toEqual([expect.objectContaining({ id, kind: 'audio', mode: 'live' })]);
+    const audio = await get(`/v1/missions/${mission.id}/artifacts/${id}/audio`, alice).buffer(true);
+    expect(audio.status).toBe(200);
+    expect(audio.headers['content-type']).toBe('audio/mpeg');
+    expect(Buffer.compare(audio.body as Buffer, mp3)).toBe(0);
+    expect((await get(`/v1/missions/${mission.id}/artifacts/${id}/audio`, bob)).status).toBe(404);
+    expect((await get(`/v1/missions/${mission.id}/artifacts`, bob)).status).toBe(404);
   });
 });

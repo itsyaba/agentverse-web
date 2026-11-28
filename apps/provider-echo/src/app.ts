@@ -1,6 +1,7 @@
 import { audioRequestSchema, audioResultSchema, type AudioResult } from '@agentverse/contracts';
 import type { Pool } from '@agentverse/db';
 import { createProviderApp } from '@agentverse/provider-kit';
+import { synthesizeAudio, type ElevenLabsConfig, type StorageConfig } from './elevenlabs.js';
 
 /** Fixture audio: reports that no audio exists instead of returning a fake file. */
 export function fixtureAudio(script: string): AudioResult {
@@ -13,8 +14,17 @@ export function fixtureAudio(script: string): AudioResult {
 }
 
 /** `providerId` defaults to the registry slug; tests may run a separate instance under another slug. */
-export function createEchoApp(options: { pool: Pool; internalToken: string; mode: 'fixture' | 'live'; providerId?: string }) {
+export function createEchoApp(options: {
+  pool: Pool; internalToken: string; mode: 'fixture' | 'live'; providerId?: string;
+  contentMode?: 'fixture' | 'live'; voice?: ElevenLabsConfig; storage?: StorageConfig; fetchImpl?: typeof fetch;
+}) {
+  const contentMode = options.contentMode ?? 'fixture';
+  if (contentMode === 'live' && (!options.voice?.apiKey || !options.voice.voiceId || !options.storage?.serviceRoleKey)) {
+    throw new Error('Live ECHO needs ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID, SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY');
+  }
   return createProviderApp({
+    contentMode,
+    timeoutMs: 120_000,
     providerId: options.providerId ?? 'echo',
     capability: 'audio',
     path: '/v1/audio',
@@ -23,9 +33,9 @@ export function createEchoApp(options: { pool: Pool; internalToken: string; mode
     internalToken: options.internalToken,
     requestSchema: audioRequestSchema,
     resultSchema: audioResultSchema,
-    fulfill: async (input) => {
-      if (options.mode !== 'fixture') throw new Error('Live audio is not configured');
-      return fixtureAudio(input.script);
+    fulfill: async (input, { purchaseKey }) => {
+      if (contentMode === 'fixture') return fixtureAudio(input.script);
+      return synthesizeAudio({ script: input.script, purchaseKey, voice: options.voice!, storage: options.storage!, fetchImpl: options.fetchImpl });
     },
   });
 }

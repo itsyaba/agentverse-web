@@ -51,14 +51,15 @@ Legend: `[x]` done and verified · `[ ]` open · **Blocked:** needs something fr
 
 **Exit (met):** a fixture mission runs end to end through real HTTP services (API → worker → SCOUT/ECHO as separate processes), survives a worker crash without duplicate payment, and every step is a persisted, contiguous event.
 
-## M5 — Live AI, research and audio (Nov 30) — **Blocked:** API keys
+## M5 — Live AI, research and audio (Nov 28) — 🟡 code done, live run waits for keys
 
-- [ ] LLM planner with structured output, schema validation and a labeled template fallback. **Needs** `LLM_API_KEY`/`LLM_MODEL`.
-- [ ] ATLAS analysis: cited report that only uses returned source IDs, plus a 60–90 second narration script.
-- [ ] Firecrawl search/extract in SCOUT with timeouts, source caps, SSRF guards and prompt-injection-safe handling. **Needs** `FIRECRAWL_API_KEY`.
-- [ ] ElevenLabs MP3 in ECHO with character limits and private storage. **Needs** `ELEVENLABS_API_KEY` and a voice ID.
+- [x] LLM planner (OpenAI-compatible JSON mode + Zod validation + one repair) that only refines the research brief and analysis focus; task structure, providers, prices and permissions stay in code. Labeled template fallback.
+- [x] ATLAS analysis: model-written report whose sources come from the research result; any unknown source id or uncited "source" recommendation fails the task (`ANALYSIS_INVALID`). 60–90 second narration script.
+- [x] SCOUT live research via Firecrawl v2 `/v2/search`: timeouts, max 5 sources, public-URL validation (no IP literals, local hosts or credentials), dedupe, cleaned excerpts passed as data.
+- [x] ECHO live audio via ElevenLabs `/v1/text-to-speech/{voice}` → 128 kbps MP3, MP3 signature check, 2500-char limit, private `mission-audio` bucket; API streams it to members only.
+- [ ] Live run with real keys (`ATLAS_MODE=live`, `SCOUT_MODE=live`, `ECHO_MODE=live`). **Needs** `LLM_API_KEY`/`LLM_BASE_URL`/`LLM_MODEL`, `FIRECRAWL_API_KEY`, `ELEVENLABS_API_KEY`/`ELEVENLABS_VOICE_ID`.
 
-**Exit:** a live mission returns real, source-linked research and playable audio, or an explicit failure. No invented citations.
+**Exit:** a live mission returns real, source-linked research and playable audio, or an explicit failure. No invented citations. Verified so far with stubbed upstream APIs only (real worker, provider HTTP, Postgres and Storage).
 
 ## M6 — Solana devnet payments (Dec 1) — **Blocked:** devnet wallet and asset
 

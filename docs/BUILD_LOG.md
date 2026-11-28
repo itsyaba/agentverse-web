@@ -75,3 +75,14 @@ November 25–26: planning and integration checks only, per founder direction. S
 ### Next
 
 M5 needs `LLM_API_KEY`/`LLM_MODEL`, `FIRECRAWL_API_KEY`, `ELEVENLABS_API_KEY` + voice ID. M6 needs founder approval to generate isolated devnet test wallets, plus on-chain verification of the mint. M7 (web app on the API, Realtime) does not depend on either and can start now.
+
+## 2026-11-28 — M5 live content adapters (keys pending)
+
+- Founder will send keys later; all live code is built and tested against stubbed upstream HTTP. No call to a real LLM, Firecrawl or ElevenLabs has been made yet.
+- Docs checked today: Firecrawl search is `POST https://api.firecrawl.dev/v2/search` (Bearer auth, results in `data.web`); ElevenLabs TTS is `POST /v1/text-to-speech/{voice_id}` with `xi-api-key`, default model `eleven_multilingual_v2`, `output_format=mp3_44100_128`. Circle's page confirms devnet USDC mint `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`.
+- Decision: plain `fetch` adapters with Zod-validated responses instead of the vendor SDKs. Reason: three small endpoints, testable with an injected `fetch`, no extra dependency surface. Revisit if an endpoint needs streaming or pagination.
+- New `@agentverse/ai`: OpenAI-compatible chat client (JSON mode, schema validation, one repair turn, provider error bodies never surfaced), model planner (refines brief and focus only), analysis (sources injected from research; citation check).
+- Content mode is now separate from payment mode: `ATLAS_MODE`, `SCOUT_MODE`, `ECHO_MODE` (fixture|live). Every artifact records its own mode, so a live report bought with a simulated payment is labeled exactly that. Providers report `mode` (payments) and `contentMode` on `/health`; typed upstream error codes (`RESEARCH_UNAVAILABLE`, `AUDIO_STORAGE_FAILED`, …) pass through to the task.
+- Migration `202611290001_audio_storage.sql`: private `mission-audio` bucket (10 MB, audio/mpeg only, no client policies). API: `GET /v1/missions/:id/artifacts`, `GET /v1/missions/:id/artifacts/:artifactId/audio` (member check, path from the stored artifact only).
+- Verified: `pnpm check` exit 0; `pnpm test:db` → db 11, api 12, worker 7, provider-echo 4. New: ai 8 (repair, error hiding, template fallback, fixed structure, injection text stays data, unknown/uncited citations rejected), scout 6 (SSRF-style URL rejection list, dedupe, empty result honesty, typed errors), echo storage test (object readable with service key, not anonymously or via public URL), worker live-content test (model planner → Firecrawl stub → cited live report → ElevenLabs stub → MP3 in real local Storage; a fabricated S7 citation fails analysis with only the research payment spent), API audio test (member gets bytes, other tenant 404).
+- Limitations: live behaviour of the real APIs (quotas, response variance, voice choice) is unverified until keys arrive. Analysis quality depends on the configured model.
