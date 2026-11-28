@@ -6,14 +6,17 @@ AgentVerse is a planned visual AI agent economy for the Dev3pack Global Hackatho
 
 ## Local setup
 
-Requires Node 20.9+ and pnpm 12. Copy `.env.example` to `.env` and keep secrets out of Git. Fixture mode requires no paid API credentials.
+Requires Node 20.9+ (CI uses Node 24) and pnpm 12. Copy `.env.example` to `.env` and keep secrets out of Git. Fixture mode needs no paid API credentials.
 
 ```bash
-pnpm install
-pnpm dev
+pnpm install --frozen-lockfile
+pnpm dev          # web on :3000, API on :4000
+pnpm check        # lint + typecheck + test + build
 ```
 
-The web app listens on port 3000 and the API on port 4000 by default. The preview currently runs entirely in the browser and does not call the API. `GET /health` reports process liveness; `GET /ready` returns 503 until required integrations work. Package installation needs network access because the local registry was unavailable in the initial workspace session. The current environment also blocks local server sockets, so HTTP and browser interaction tests have not run here.
+Individual checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`. Single apps: `pnpm dev:web`, `pnpm dev:api`.
+
+The preview currently runs entirely in the browser and does not call the API. `GET /health` reports process liveness; `GET /ready` returns 503 until required integrations work.
 
 ## Safety boundaries
 

@@ -3,10 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --webpack",
+    "dev": "next dev",
     "lint": "eslint app",
     "typecheck": "tsc --noEmit",
-    "build": "next build --webpack"
+    "build": "next build"
   },
   "dependencies": {
     "@agentverse/contracts": "workspace:*",

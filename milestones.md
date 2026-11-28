@@ -1,69 +1,132 @@
 # AgentVerse milestones
 
-Status: **in progress**. This tracker translates [AGENTVERSE_PLAN.md](AGENTVERSE_PLAN.md) into work that can be checked. Complete the golden path before adding marketplace breadth or visual polish.
+Status: **in progress**. This tracker turns [AGENTVERSE_PLAN.md](AGENTVERSE_PLAN.md) into milestones that are worked **one at a time, in order**. Each milestone has an exit gate. Do not start the next one until the gate passes, or until its blockers are written down here and in [docs/BUILD_LOG.md](docs/BUILD_LOG.md).
 
-**Planning hold:** November 25–26 are for preparation and rule/integration checks. Per founder direction, do not add feature code until the November 27 kickoff. The [pre-kickoff plan](docs/PREKICKOFF.md) is the execution order and scope-cut guide.
+**Timeline (updated Nov 28, 2026):** the founder reports 5–6 extra days beyond the original Nov 29 end, so the working deadline is about **Dec 3–4, 2026**. Confirm the exact submission time in the participant dashboard. The golden path stays the priority: mission → discovery → paid service → useful result → live city → receipt → replay.
 
-**First build decision (Nov 25):** deliver a polished web mission control slice with clearly simulated fixture events, honest output and spending states, and a shared event reducer. The founder delegated scope and asked for no further questions. This first build is a stepping stone, not a substitute for M1's live provider and devnet acceptance criteria.
+Legend: `[x]` done and verified · `[ ]` open · **Blocked:** needs something from the founder.
 
-**First build progress:** the responsive mission control preview, fixture event stream, spending state and replay controls are implemented and compile. Visual browser inspection and interaction tests remain open because this sandbox blocks browser startup and local server sockets.
+---
 
-## M0 — Readiness and foundation (P0, planning Nov 25–26; execution begins Nov 27)
+## M1 — Reproducible workspace (Nov 28) — ✅ done
 
-- [x] Read the full product specification and repository instructions; initialize the greenfield repository.
-- [x] Check the public event dates and prize tracks. The official site lists Nov 27–29, 2026 and Best App Overall plus Solana Mobile. The FAQ answers and exact submission time still need confirmation in the participant dashboard.
-- [ ] Confirm prebuilding, open source, AI tool, team, mobile eligibility, and deadline rules in the official participant dashboard. Record evidence in `docs/BUILD_LOG.md`.
-- [ ] Create a strict TypeScript pnpm workspace with web, API, worker, providers and shared contracts only as each becomes runnable. Commit a lockfile; add lint, typecheck, test and build commands. **Started:** contracts and API are present and pass local typecheck/lint; dependency installation and lockfile remain blocked.
-- [ ] Document fixture and live configuration, secret boundaries and setup in README and `.env.example`.
-- [ ] Establish local Supabase migrations, Auth, tenant isolation and seeded public provider metadata. Verify migrations and an authorized company creation path. **Started:** an initial schema and read policies are drafted; no database is available for migration or two-user isolation tests.
-- [ ] Implement health/readiness endpoints and a fixture mode that boots without paid credentials. **Started:** endpoints and mode validation are written and typechecked; this sandbox did not permit the local socket smoke test.
-- [ ] Check x402 V2 devnet facilitator, supported asset, RPC, buyer/recipient wallets and Android development tooling. Select a verified direct devnet fallback if x402 cannot settle.
+- [x] Replace the borrowed `node_modules` symlinks with a real `pnpm install` and commit `pnpm-lock.yaml`.
+- [x] `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build` pass from the repository root.
+- [x] Shared ESLint/TS config works for every workspace package.
+- [x] The API boots over HTTP: `GET /health` returns 200 and `GET /ready` returns an honest 503 in fixture mode.
+- [x] The web preview boots with `pnpm dev:web` and renders.
+- [x] CI workflow (GitHub Actions) runs lint, typecheck, test and build.
+- [x] README setup steps match the commands that actually work.
 
-**Exit:** a contributor can boot the documented stack, run checks, create an authorized company and see truthful integration readiness. No secrets are tracked.
+**Exit:** a fresh clone installs from the lockfile and passes every check.
 
-## M1 — First useful mission (P0, Nov 27)
+## M2 — Database, auth and tenant isolation (Nov 28–29)
 
-- [ ] Define runtime validated mission, task, offer, money, artifact and event contracts. Reject invalid or cyclic plans before spending. **Started:** plan validation, money/status schemas, a first event union and replay projection exist; offer/artifact contracts and persistent validation remain.
-- [ ] Persist missions, task DAG, jobs and sequenced events; enforce company membership for every read and mutation.
-- [ ] Add atomic budget reservation, idempotent payment intents, approval threshold, confirmation/reconciliation and receipt storage. **Started:** pure quote/cap/threshold preflight exists; it cannot authorize spending or replace an atomic database reservation.
-- [ ] Build ATLAS's bounded planner/executor and runtime provider selection. Use a visibly labeled template planner only when live model access is unavailable. **Started:** a validated three-task template and deterministic eligible-offer ranking are implemented; no worker or live planner is running.
-- [ ] Expose independently addressed SCOUT and ECHO services. Integrate Firecrawl and ElevenLabs with validated outputs; make fixture adapters explicit.
-- [ ] Build a basic web mission form, status/events view, source-linked report, audio player and real receipt view.
-- [ ] Confirm at least one actual Solana devnet service payment and link the verified signature to its request. Never count a fixture as settlement.
+- [ ] Local Supabase (CLI + Docker) with documented `pnpm db:start`, `pnpm db:reset` and `pnpm db:migrate` commands.
+- [ ] Complete schema: profiles, companies, members, agents, service offers, missions, tasks, task dependencies, jobs, payment intents, receipts, approvals, artifacts, mission events, provider purchases.
+- [ ] Database functions: atomic budget reserve/release/settle, append-event with per-mission sequence, job claim with `FOR UPDATE SKIP LOCKED`.
+- [ ] RLS: members read their own company data; no client writes to payment, budget or event fields.
+- [ ] Seed public SCOUT/ECHO agents and offers (`pnpm seed:demo`).
+- [ ] Integration tests against Postgres: two-user isolation, concurrent reservations cannot exceed the cap, event sequence ordering.
 
-**Exit:** one founder can run research-to-audio end to end. A duplicate request cannot charge twice. Fixture and live results are clearly distinguished.
+**Exit:** migrations apply cleanly from zero, and the isolation and budget tests pass against a real Postgres.
 
-## M2 — City, replay and mobile (P0, Nov 28)
+## M3 — Authenticated mission API (Nov 29)
 
-- [ ] Create a distinctive, accessible operations interface with a procedural isometric Three.js city. Provide a usable list fallback without WebGL.
-- [ ] Map persisted events through one pure reducer for both live status and replay. Show gaps, pending payment and confirmed payment accurately.
-- [ ] Add private Realtime delivery with ordered catch-up, agent inspection, budget view, report/audio and receipt panels.
-- [ ] Build the Android companion with authenticated mission status, wallet connection and a stored-intent approval flow if entering the mobile track.
-- [ ] Verify replay reaches the same final state and an approval-required mission resumes correctly.
+- [ ] Supabase JWT auth middleware, JSON error envelope `{ code, message, requestId }`, request IDs, body limits, CORS and rate limiting.
+- [ ] Idempotency-key handling on POST routes.
+- [ ] Routes: `POST /v1/companies`, `GET /v1/companies/:id`, `GET /v1/agents`, `POST /v1/missions`, `POST /v1/missions/:id/start`, `GET /v1/missions/:id`, `GET /v1/missions/:id/events`, `GET /v1/missions/:id/payments`, `POST /v1/missions/:id/cancel`.
+- [ ] Mission start persists a validated plan, tasks, a job and `mission.started`/`mission.plan_created` events in one transaction.
+- [ ] API integration tests, including access by a foreign user.
 
-**Exit:** the city reflects actual events, replay has no side effects, and mobile approval works in an Android development build if the track is pursued.
+**Exit:** an authenticated founder creates a company and mission, starts it, and reads its ordered events. A second user cannot see any of it.
 
-## M3 — Reliability and submission (P0, Nov 29)
+## M4 — Worker, ATLAS and fixture providers (Nov 29–30)
 
-- [ ] Test tenant isolation, concurrent cap enforcement, duplicate purchases, invalid payment terms, rejection, cancellation, provider failure, uncertain settlement and restart recovery.
-- [ ] Check responsive layouts, keyboard access, reduced motion, WebGL fallback and readable error states on actual browser sizes.
-- [ ] Repeat a clean fixture run and an opt-in live devnet run. Record commands, results, real signature and demo evidence without secrets.
-- [ ] Confirm the exact deadline and required submission fields. Publish source if the event requires open source; a private repository alone may not qualify.
-- [ ] Prepare a concise demo and document every simulated or incomplete integration.
+- [ ] Durable worker process (`pnpm dev:worker`) with leased job claims, bounded retries and safe restart.
+- [ ] ATLAS executor: dependency-ready tasks, runtime registry discovery, deterministic provider ranking, result validation, artifact and event persistence.
+- [ ] SCOUT (`POST /v1/research`) and ECHO (`POST /v1/audio`) as separate HTTP services with health endpoints, internal auth and durable idempotent purchases.
+- [ ] Fixture adapters for research, analysis, audio and payment, all visibly labeled as simulated.
+- [ ] `pnpm dev` starts web, API, worker and providers together.
 
-**Exit:** reproducible demo, passing checks or recorded limitations, and submission materials whose claims match the evidence.
+**Exit:** a fixture mission runs end to end through real HTTP services, survives a worker restart without duplicate work, and every step is a persisted event.
 
-## M4 — Expansion (P1, only after M0–M3 pass)
+## M5 — Live AI, research and audio (Nov 30) — **Blocked:** API keys
 
-- [ ] Competing offers and a real provider switch; separate analysis/review services.
-- [ ] Marketplace profiles and earned performance; additional paid services and optional mobile funding.
+- [ ] LLM planner with structured output, schema validation and a labeled template fallback. **Needs** `LLM_API_KEY`/`LLM_MODEL`.
+- [ ] ATLAS analysis: cited report that only uses returned source IDs, plus a 60–90 second narration script.
+- [ ] Firecrawl search/extract in SCOUT with timeouts, source caps, SSRF guards and prompt-injection-safe handling. **Needs** `FIRECRAWL_API_KEY`.
+- [ ] ElevenLabs MP3 in ECHO with character limits and private storage. **Needs** `ELEVENLABS_API_KEY` and a voice ID.
 
-P2 items in the specification remain post-hackathon work. A custom token, unrestricted tools and mainnet settlement are outside this build.
+**Exit:** a live mission returns real, source-linked research and playable audio, or an explicit failure. No invented citations.
 
-## Current decisions and dependencies
+## M6 — Solana devnet payments (Dec 1) — **Blocked:** devnet wallet and asset
 
-- **Workspace:** `/home/yeab/Projects/agentverse`; the supplied plan is copied here unchanged.
-- **Build order:** web golden path first, Android only after the core path is credible.
-- **Modes:** fixture for local development; live integrations only with configured credentials and verified devnet support.
-- **Needed from founder:** event dashboard rules, intended track, API credentials/credits, Supabase project or local CLI, funded isolated devnet wallet, and Android device/emulator details. Work that does not depend on these continues.
-- **Source:** [official event site](https://hack.dev3pack.xyz/) and [FAQ](https://hack.dev3pack.xyz/faq). FAQ answer text was not available to the text reader on Nov 25; verify in the participant dashboard.
+- [ ] `pnpm check:devnet`: RPC genesis, buyer balance, mint and decimals, recipient token accounts, facilitator `/supported` (read-only).
+- [ ] Payment intent lifecycle: atomic reservation → (approval) → sign → submit → confirm → receipt; `unknown` on timeout, never auto-resign.
+- [ ] x402 V2 `exact` paid routes on SCOUT/ECHO if the facilitator supports devnet; otherwise a verified direct devnet transfer, labeled as such.
+- [ ] Approval threshold with stored-intent approve/reject API and expiry.
+- [ ] Reconciliation on worker restart; paid-failure handling.
+- [ ] Tests: wrong mint/recipient/amount rejected, duplicate request does not charge twice, RPC timeout leaves `unknown`.
+
+**Exit:** at least one real, confirmed devnet payment is tied to a specific service request, with an Explorer link and a stored receipt.
+
+## M7 — Web app on the real API (Dec 1–2)
+
+- [ ] Supabase Auth sign-in, company setup, mission list and mission form.
+- [ ] Mission detail: tasks, budget (cap/reserved/spent/remaining), event feed, report with source links, audio player, receipts, approvals.
+- [ ] Private Realtime subscription with ordered catch-up, dedupe and gap detection.
+- [ ] Live, fixture, replay, pending, confirmed, failed and unknown states are visually distinct.
+- [ ] Playwright golden-path test in fixture mode.
+
+**Exit:** a founder runs and inspects the whole golden path in the browser without developer tools.
+
+## M8 — 3D city and replay (Dec 2)
+
+- [ ] Procedural isometric city in R3F: HQ (ATLAS), lab (SCOUT), broadcast tower (ECHO), bank (treasury).
+- [ ] Event → scene mapping through the same pure reducer used for status and replay.
+- [ ] Selection panels, payment particles (pending vs confirmed), data routes and status labels.
+- [ ] Replay controls: play/pause, 0.5x/1x/2x, scrub, reset; explicit REPLAY mode with no side effects.
+- [ ] Reduced motion, capped pixel ratio, lazy-loaded Canvas and a non-WebGL fallback.
+
+**Exit:** the city reacts to live stored events, and replay reaches the same final state.
+
+## M9 — Android companion (Dec 2–3, optional mobile track)
+
+- [ ] Expo Android development build with Mobile Wallet Adapter.
+- [ ] Sign-in, mission list/detail, approval detail with stored-intent approve/reject, receipts.
+- [ ] Wallet linking via signed one-time challenge.
+
+**Exit:** a mobile approval resumes a paused mission on a real Android device or emulator. If skipped, the README says so.
+
+## M10 — Reliability, polish and submission (Dec 3–4)
+
+- [ ] Test the matrix in plan §17: cancellation, rejected/expired approval, insufficient budget, duplicate request, provider timeout, uncertain settlement, restart/reconnect, tenant isolation, prompt injection, WebGL off.
+- [ ] Responsive layouts, keyboard access and readable error states on real browser sizes.
+- [ ] Clean-setup fixture run and live devnet run; save real signatures and a screen recording (no secrets).
+- [ ] `docs/ARCHITECTURE.md`, `docs/DEMO.md`, `docs/SECURITY.md`; README limitations.
+- [ ] Confirm submission fields and open-source requirement; publish the repository if required.
+
+**Exit:** a repeatable demo whose claims match the evidence.
+
+## M11 — P1 expansion (only after M1–M10)
+
+- [ ] Competing research offer and one real provider switch.
+- [ ] Separate NOVA/SENTINEL paid services; marketplace profiles and earned performance.
+
+P2 items in the plan stay post-hackathon. No custom token, unrestricted tools or mainnet settlement.
+
+---
+
+## Founder inputs needed (work continues around these)
+
+| Needed for | Item |
+| --- | --- |
+| M5 | LLM provider key, base URL and model; Firecrawl key; ElevenLabs key and voice ID |
+| M6 | OK to generate an isolated devnet buyer keypair and request devnet SOL; choice of test token (devnet USDC via faucet) |
+| M9 | Android device or emulator plus a devnet-capable wallet app |
+| M10 | Exact submission deadline and rules from the participant dashboard; GitHub remote |
+
+## Earlier work (Nov 25)
+
+Foundation commits `28684ed`, `639ecac`, `33f0933`: Zod contracts with plan validation, replay reducer, template planner and offer ranking, read-only payment preflight, Express `/health`/`/ready`, simulated web mission control preview and a draft (unapplied) Supabase migration.

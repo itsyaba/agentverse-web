@@ -31,3 +31,11 @@ November 25–26: planning and integration checks only, per founder direction. S
 - Created `docs/PREKICKOFF.md` with the demo acceptance path, day-by-day build order, explicit scope cuts and integration checks.
 - Rechecked the official event site: dates remain November 27–29, 2026. The text reader still cannot obtain FAQ answers or an exact submission time from the official FAQ.
 - Rechecked official Solana x402 V2 and facilitator documentation. The guide documents the devnet CAIP-2 ID and an `exact` public facilitator; the facilitator guide says to verify `/supported` for the exact version, scheme and network before use. AgentVerse has not performed that runtime check or a settlement.
+
+## 2026-11-28 — Timeline extended; M1 reproducible workspace
+
+- Founder reports 5–6 extra days; working deadline is about Dec 3–4, 2026 (exact time still unconfirmed). `milestones.md` was rewritten as M1–M11, worked in order.
+- Package registry is reachable now. Removed the borrowed `node_modules` symlinks and ran a real `pnpm install` with pnpm 12.21.0. `pnpm-lock.yaml` is committed. pnpm 12 fails on unapproved build scripts, so `pnpm-workspace.yaml` sets `allowBuilds` (esbuild: true; sharp: false, because its prebuilt binary is used and a from-source build failed).
+- Web scripts switched back from `--webpack` to the default Turbopack; the webpack mode only existed to work around the symlinks.
+- Root scripts now use `pnpm -r`; added `pnpm check` and `.github/workflows/ci.yml` (frozen install, lint, typecheck, test, build). CI has not run because there is no GitHub remote yet.
+- Verified: `pnpm install --frozen-lockfile` ok; `pnpm check` exit 0 (lint, typecheck, 15 tests across 4 packages, `next build`). API over HTTP: `GET /health` → 200, `GET /ready` → 503 `not-ready` in fixture mode. `next dev` served `/` with 200 and the "Simulated preview" label. No browser screenshot taken yet.
