@@ -20,14 +20,14 @@ Legend: `[x]` done and verified · `[ ]` open · **Blocked:** needs something fr
 
 **Exit:** a fresh clone installs from the lockfile and passes every check.
 
-## M2 — Database, auth and tenant isolation (Nov 28–29)
+## M2 — Database, auth and tenant isolation (Nov 28–29) — ✅ done
 
-- [ ] Local Supabase (CLI + Docker) with documented `pnpm db:start`, `pnpm db:reset` and `pnpm db:migrate` commands.
-- [ ] Complete schema: profiles, companies, members, agents, service offers, missions, tasks, task dependencies, jobs, payment intents, receipts, approvals, artifacts, mission events, provider purchases.
-- [ ] Database functions: atomic budget reserve/release/settle, append-event with per-mission sequence, job claim with `FOR UPDATE SKIP LOCKED`.
-- [ ] RLS: members read their own company data; no client writes to payment, budget or event fields.
-- [ ] Seed public SCOUT/ECHO agents and offers (`pnpm seed:demo`).
-- [ ] Integration tests against Postgres: two-user isolation, concurrent reservations cannot exceed the cap, event sequence ordering.
+- [x] Local Supabase (CLI 3.4.0 pinned + Docker) with `pnpm db:start`, `pnpm db:stop`, `pnpm db:reset` and `pnpm db:migrate`.
+- [x] Complete schema: profiles, companies, members, agents, service offers, missions, tasks, task dependencies, jobs, payment intents, receipts, approvals, artifacts, mission events, provider purchases.
+- [x] Database functions: atomic budget reserve/release/settle, append-event with per-mission sequence, job claim with `FOR UPDATE SKIP LOCKED`.
+- [x] RLS: members read their own company data; no client writes to payment, budget or event fields.
+- [x] Seed public SCOUT/ECHO agents and offers (`supabase/seed.sql`, applied by `pnpm db:reset`). A demo founder/company seed moves to M3, where companies are created through the API.
+- [x] Integration tests against Postgres (`pnpm test:db`, 11 tests): two-user isolation, concurrent reservations cannot exceed the cap, event sequence ordering.
 
 **Exit:** migrations apply cleanly from zero, and the isolation and budget tests pass against a real Postgres.
 

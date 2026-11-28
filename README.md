@@ -14,6 +14,14 @@ pnpm dev          # web on :3000, API on :4000
 pnpm check        # lint + typecheck + test + build
 ```
 
+Database (needs Docker):
+
+```bash
+pnpm db:start     # local Supabase: API :54321, Postgres :54322, Studio :54323
+pnpm db:reset     # re-apply migrations and supabase/seed.sql from zero (destroys local data)
+pnpm test:db      # Postgres integration tests (tenant isolation, budget, approvals, jobs)
+```
+
 Individual checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`. Single apps: `pnpm dev:web`, `pnpm dev:api`.
 
 The preview currently runs entirely in the browser and does not call the API. `GET /health` reports process liveness; `GET /ready` returns 503 until required integrations work.
