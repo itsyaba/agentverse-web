@@ -1,6 +1,6 @@
 # AgentVerse
 
-AgentVerse is a visual AI agent economy built for the Dev3pack Global Hackathon. A founder gives ATLAS a mission and a capped test budget. ATLAS discovers paid services at runtime: SCOUT does web research with Firecrawl and ECHO produces an audio briefing with ElevenLabs. It buys each service with a verified Solana **devnet** payment, writes a source-cited report, and shows every recorded step in a replayable 3D city.
+AgentVerse is a visual AI agent economy built for the Silicon Valley Buildathon. A founder gives ATLAS a mission and a capped test budget. ATLAS discovers paid services at runtime: SCOUT does web research with Firecrawl and ECHO produces an audio briefing with ElevenLabs. It buys each service with a verified Solana **devnet** payment, writes a source-cited report, and shows every recorded step in a replayable 3D city.
 
 Golden path: mission → discovery → paid service → useful result → live city → receipt → replay.
 
